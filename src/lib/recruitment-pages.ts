@@ -11,6 +11,7 @@ export type SeoPageContent = {
   roles: string[];
   faqs: { question: string; answer: string }[];
   relatedLinks: { label: string; href: string }[];
+  absoluteTitle?: boolean;
 };
 
 const sharedWhyChoose = [
@@ -153,6 +154,7 @@ export const recruitmentPages: SeoPageContent[] = [
       "JLD Recruit Ltd recruits HGV technicians and commercial vehicle mechanics for independent workshops, fleet maintenance teams and transport operators who need reliable, experienced technical staff.",
       "Our proactive sourcing approach reaches candidates who may not be actively searching — including employed technicians open to the right opportunity.",
       "We support permanent HGV recruitment UK-wide for workshops, fleet operators and transport businesses.",
+      "That coverage includes Scotland and Glasgow, as well as England, Wales and Northern Ireland. Employers looking for an HGV technician or mechanic in Scotland can use the same vacancy enquiry. There is not a separate Glasgow HGV page because the service is the same nationwide recruitment, and a thin local page would not add a different offer.",
     ],
     whyChoose: sharedWhyChoose,
     roles: [
@@ -177,7 +179,8 @@ export const recruitmentPages: SeoPageContent[] = [
   },
   {
     slug: "lift-engineer-recruitment",
-    metaTitle: "Lift Engineer Recruitment UK | Lift Recruitment Agency",
+    metaTitle: "Lift Engineer Recruitment Agency UK | JLD Recruit",
+    absoluteTitle: true,
     metaDescription:
       "Lift engineer recruitment agency for service, repair, installation and modernisation roles. NVQ Level 3 and Level 4 lift engineers UK-wide.",
     keywords: [

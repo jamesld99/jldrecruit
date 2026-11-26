@@ -1,5 +1,5 @@
 import { jobAdvertIsComplete } from "@/lib/jobs";
-import { getVacancyBySlug } from "@/lib/vacancies";
+import { closingDateHasPassed, getVacancyBySlug } from "@/lib/vacancies";
 import {
   emailDocument,
   enquiryProblems,
@@ -67,6 +67,7 @@ export async function POST(request: Request) {
     vacancy &&
     vacancy.status === "open" &&
     vacancy.publicationApproved &&
+    !closingDateHasPassed(vacancy.closingOn) &&
     jobAdvertIsComplete({
       title: vacancy.title,
       location: vacancy.location,
@@ -78,6 +79,10 @@ export async function POST(request: Request) {
       requirements: vacancy.requirements,
       benefits: vacancy.benefits,
     });
+
+  if (vacancy && closingDateHasPassed(vacancy.closingOn)) {
+    return invalid(request, enquiryProblems.closed.error, "closed");
+  }
 
   if (!isEnquiryTestMode() && (!vacancy || !open)) {
     return invalid(request, enquiryProblems.closed.error, "closed");

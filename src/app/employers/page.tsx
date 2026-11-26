@@ -9,7 +9,6 @@ import {
   employerBenefits,
   employerFaqs,
   permanentOnlyMessage,
-  placementStories,
   processSteps,
   services,
   siteConfig,
@@ -108,29 +107,6 @@ export default function EmployersPage() {
             <Button href="/how-it-works" variant="outline">
               See full process
             </Button>
-          </div>
-        </div>
-      </section>
-
-      <section className="py-20 lg:py-28">
-        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-          <SectionHeading
-            eyebrow="Recent Placements"
-            title="Examples of how we help employers"
-            description="Anonymised examples of permanent placements delivered through proactive sourcing and headhunting."
-          />
-          <div className="grid gap-6 md:grid-cols-3">
-            {placementStories.map((story) => (
-              <article
-                key={story.title}
-                className="rounded-2xl border border-brand-100 bg-white p-6 card-shadow"
-              >
-                <h3 className="text-lg font-bold text-navy-900">{story.title}</h3>
-                <p className="mt-3 text-sm leading-relaxed text-navy-600">
-                  {story.summary}
-                </p>
-              </article>
-            ))}
           </div>
         </div>
       </section>

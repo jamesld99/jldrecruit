@@ -13,6 +13,7 @@ export type Vacancy = {
   payFrequency?: PayFrequency;
   workingHours?: string;
   employmentType?: string;
+  workPattern?: string;
   summary: string;
   overview: string[];
   responsibilities: string[];
@@ -62,6 +63,7 @@ function publicStrings(vacancy: Vacancy) {
     vacancy.salary ?? "",
     vacancy.workingHours ?? "",
     vacancy.employmentType ?? "",
+    vacancy.workPattern ?? "",
     vacancy.linkedInUrl ?? "",
     vacancy.summary,
     vacancy.seoTitle,
@@ -167,7 +169,12 @@ export function getPublishableVacancies() {
   assertVacancyDataset();
 
   return vacancies
-    .filter((vacancy) => vacancy.status === "open" && vacancy.publicationApproved)
+    .filter(
+      (vacancy) =>
+        vacancy.status === "open" &&
+        vacancy.publicationApproved &&
+        !closingDateHasPassed(vacancy.closingOn)
+    )
     .slice()
     .sort((a, b) => a.displayOrder - b.displayOrder);
 }
@@ -180,8 +187,25 @@ export function utcDateString(date = new Date()) {
   return date.toISOString().slice(0, 10);
 }
 
-/** True only when a recorded closing date is already in the past. An unset date does not expire the vacancy. */
-export function closingDateHasPassed(closingOn: string | undefined, today = utcDateString()) {
+/** Calendar date in the UK, including the BST and GMT changeovers. */
+export function londonDateString(date = new Date()) {
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Europe/London",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(date);
+}
+
+/**
+ * A recorded closing date is the last day the vacancy can be applied for.
+ * It remains open throughout that UK calendar day and expires at the start of the next one.
+ * An unset date does not expire the vacancy.
+ */
+export function closingDateHasPassed(
+  closingOn: string | undefined,
+  today = londonDateString()
+) {
   return Boolean(closingOn && closingOn < today);
 }
 
@@ -234,6 +258,7 @@ function openVacancy(
     applicationMethod: "email",
     employerConfidential: true,
     employmentType: vacancy.employmentType ?? "Permanent",
+    workPattern: vacancy.workPattern ?? "Full time",
     status: "open",
     publicationApproved: true,
     publishedOn: vacancy.publishedOn ?? NEW_VACANCIES_FIRST_PUBLISHED_ON,
@@ -248,6 +273,7 @@ export const vacancies: Vacancy[] = [
     title: "Lift Service & Call Out Engineer",
     sector: "Lifts",
     location: "London",
+    region: "Greater London",
     salary: "£42,500 to £50,000",
     summary:
       "Lift Service & Call Out Engineer maintaining and responding to faults on passenger lift equipment across London.",
@@ -310,11 +336,11 @@ export const vacancies: Vacancy[] = [
     title: "Lift Service Manager",
     sector: "Lifts",
     location: "Midlands and M6 corridor",
-    salary: "Approximately £50,000, depending on experience",
+    salary: "From £50,000",
     summary:
       "Lift Service Manager overseeing lift service operations across the Midlands and M6 corridor.",
     overview: [
-      "This is a Lift Service Manager role for the Midlands and the M6 corridor, not a hands-on installation post. The manager oversees lift service operations, coordinates the service activity, supports engineers with technical problem-solving, and keeps service quality and customer communication consistent. The salary is approximately £50,000, depending on experience.",
+      "This is a Lift Service Manager role for the Midlands and the M6 corridor, not a hands-on installation post. The manager oversees lift service operations, coordinates the service activity, supports engineers with technical problem-solving, and keeps service quality and customer communication consistent. The salary starts from £50,000.",
     ],
     responsibilities: [
       "Oversee lift service operations across the Midlands and M6 corridor.",
@@ -993,6 +1019,7 @@ export const vacancies: Vacancy[] = [
     salary: "£34,000 – £42,000",
     payFrequency: "year",
     employmentType: "Permanent",
+    workPattern: "Full time",
     summary:
       "Fire & Security Engineer installing and commissioning fire detection, CCTV, access control and intruder alarms in Barnstaple.",
     overview: [
@@ -1037,6 +1064,7 @@ export const vacancies: Vacancy[] = [
     salary: "£32,000 – £44,000",
     payFrequency: "year",
     employmentType: "Permanent",
+    workPattern: "Full time",
     summary:
       "Vehicle Technician role in Macclesfield for servicing, diagnostics and repair of prestige German vehicles.",
     overview: [
@@ -1082,6 +1110,7 @@ export const vacancies: Vacancy[] = [
     payFrequency: "year",
     workingHours: "Monday to Friday — no weekend work",
     employmentType: "Permanent",
+    workPattern: "Full time",
     summary:
       "Motor Vehicle Technician role in Bournemouth covering servicing, diagnostics and mechanical repairs.",
     overview: [
@@ -1133,6 +1162,7 @@ export const vacancies: Vacancy[] = [
     payFrequency: "year",
     workingHours: "Monday to Friday with Saturdays on a rota basis",
     employmentType: "Permanent",
+    workPattern: "Full time",
     summary:
       "Vehicle Technician / MOT Tester opportunities in Barnstaple covering servicing, diagnostics and repairs.",
     overview: [
@@ -1178,6 +1208,7 @@ export const vacancies: Vacancy[] = [
     payFrequency: "year",
     workingHours: "Monday to Friday with Saturdays on a rota basis",
     employmentType: "Permanent",
+    workPattern: "Full time",
     summary:
       "Vehicle Technician / MOT Tester role in Torquay covering servicing, diagnostics and repairs.",
     overview: [

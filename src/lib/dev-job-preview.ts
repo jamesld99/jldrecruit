@@ -31,6 +31,7 @@ export function toPreviewListing(vacancy: Vacancy): JobListing {
     salary: vacancy.salary ?? "",
     sector: vacancy.sector,
     type: vacancy.employmentType ?? "",
+    workPattern: vacancy.workPattern ?? "",
     summary: vacancy.summary,
     overview: vacancy.overview,
     responsibilities: vacancy.responsibilities,

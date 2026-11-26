@@ -7,6 +7,7 @@ type PageMeta = {
   path: string;
   keywords?: string[];
   noIndex?: boolean;
+  absoluteTitle?: boolean;
 };
 
 export function createMetadata({
@@ -15,9 +16,11 @@ export function createMetadata({
   path,
   keywords = [],
   noIndex = false,
+  absoluteTitle = false,
 }: PageMeta): Metadata {
-  const fullTitle =
-    title === siteConfig.name
+  const fullTitle = absoluteTitle
+    ? title
+    : title === siteConfig.name
       ? `${siteConfig.name} | ${siteConfig.tagline}`
       : `${title} | ${siteConfig.name}`;
 

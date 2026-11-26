@@ -3,10 +3,9 @@ export const siteConfig = {
   legalName: "JLD Recruit Ltd",
   tagline:
     "Specialist Recruitment for Lift Engineering, Fire & Security, Gate & Door, Refrigeration, Automotive & HGV Businesses",
-  heroHeadline:
-    "Specialist Recruitment for Lift Engineering, Fire & Security, Gate & Door, Refrigeration, Automotive & HGV Businesses",
+  heroHeadline: "Specialist Engineering & Automotive Recruitment",
   heroSubheadline:
-    "UK-wide recruitment for lift engineers, fire & security engineers, gate & door engineers, refrigeration engineers, vehicle technicians and HGV mechanics. We support employers across England, Scotland, Wales and Northern Ireland.",
+    "JLD Recruit is a family run recruitment business. We help employers hire lift engineers, fire and security engineers, gate and door engineers, refrigeration and HVAC engineers, vehicle technicians and HGV technicians. We work across England, Scotland, Wales and Northern Ireland.",
   description:
     "JLD Recruit Ltd provides specialist recruitment services across England, Scotland, Wales and Northern Ireland. UK-wide recruitment for lift engineering, fire & security, gate & door, refrigeration, automotive and HGV businesses. Permanent recruitment with direct access to James.",
   url: "https://www.jldrecruit.co.uk",
@@ -39,11 +38,17 @@ export const navLinks = [
   { href: "/employers", label: "Employers" },
   { href: "/job-seekers", label: "Job Seekers" },
   { href: "/jobs", label: "Jobs" },
+  { href: "/about", label: "About" },
+  { href: "/contact", label: "Contact" },
+];
+
+export const footerExploreLinks = [
   { href: "/uk-coverage", label: "UK Coverage" },
   { href: "/how-it-works", label: "How It Works" },
   { href: "/sectors", label: "Sectors" },
-  { href: "/about", label: "About" },
-  { href: "/contact", label: "Contact" },
+  { href: "/insights", label: "Insights" },
+  { href: "/jobs", label: "Current Jobs" },
+  { href: "/services/permanent-recruitment", label: "Permanent Recruitment" },
 ];
 
 export const permanentOnlyMessage =
@@ -73,8 +78,6 @@ export const seoKeywords = [
 ];
 
 export const footerLinks = [
-  { href: "/uk-coverage", label: "UK Coverage & Locations" },
-  { href: "/how-it-works", label: "How It Works" },
   { href: "/recruitment/lift-engineer-recruitment", label: "Lift Engineer Recruitment" },
   { href: "/recruitment/fire-security-recruitment", label: "Fire & Security Recruitment" },
   { href: "/recruitment/gate-door-recruitment", label: "Gate & Door Recruitment" },
@@ -82,7 +85,6 @@ export const footerLinks = [
   { href: "/recruitment/automotive-recruitment", label: "Automotive Recruitment" },
   { href: "/recruitment/vehicle-technician-recruitment", label: "Vehicle Technician Recruitment" },
   { href: "/recruitment/hgv-recruitment", label: "HGV Recruitment" },
-  { href: "/insights", label: "Recruitment Insights" },
 ];
 
 export const trustSignals = [
@@ -383,24 +385,6 @@ export const processSteps = [
     title: "Offer and placement",
     description:
       "Support through offer negotiation and start date confirmation, with follow-up to ensure a smooth placement.",
-  },
-];
-
-export const placementStories = [
-  {
-    title: "Industrial door engineer — Colchester",
-    summary:
-      "Helped a Colchester door company fill a hard-to-source service engineer role within three weeks through targeted headhunting.",
-  },
-  {
-    title: "Intruder alarm engineer — Yorkshire & Lancashire",
-    summary:
-      "Sourced experienced security engineers for a growing installer expanding across Yorkshire and Lancashire, with a shortlist delivered inside two weeks.",
-  },
-  {
-    title: "Lift service engineer — South East",
-    summary:
-      "Placed a lift service engineer with a family-run lift company that needed route cover and strong customer-facing skills — matched on culture as well as technical ability.",
   },
 ];
 

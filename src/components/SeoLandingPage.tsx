@@ -22,6 +22,7 @@ export type SeoLandingContent = {
   relatedLinks: { label: string; href: string }[];
   breadcrumbParent?: { name: string; url: string };
   pagePath: string;
+  absoluteTitle?: boolean;
 };
 
 export function createSeoMetadata(content: SeoLandingContent) {
@@ -30,6 +31,7 @@ export function createSeoMetadata(content: SeoLandingContent) {
     description: content.metaDescription,
     path: content.pagePath,
     keywords: content.keywords,
+    absoluteTitle: content.absoluteTitle,
   });
 }
 

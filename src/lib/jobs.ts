@@ -18,6 +18,7 @@ export type JobListing = {
   salary: string;
   sector: string;
   type: string;
+  workPattern: string;
   summary: string;
   overview: string[];
   responsibilities: string[];
@@ -87,6 +88,7 @@ function toListing(vacancy: Vacancy): JobListing {
     salary: vacancy.salary ?? "",
     sector: vacancy.sector,
     type: vacancy.employmentType ?? "",
+    workPattern: vacancy.workPattern ?? "",
     summary: vacancy.summary,
     overview: vacancy.overview,
     responsibilities: vacancy.responsibilities,

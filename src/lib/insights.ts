@@ -129,25 +129,76 @@ export const insightArticles: InsightArticle[] = [
     slug: "why-lift-engineers-are-difficult-to-recruit",
     title: "Why Lift Engineers Are Difficult To Recruit",
     description:
-      "Insight into the lift engineering talent market and what employers can do to improve hiring outcomes.",
+      "Practical reasons lift service, installation and modernisation roles take longer to fill, and what employers can change.",
     category: "Recruitment Insight",
-    planned: true,
+    planned: false,
+    sections: [
+      {
+        heading: "The roles are not interchangeable",
+        body:
+          "A lift service engineer who covers a planned route and breakdowns is not the same hire as an installation engineer or a modernisation engineer. Employers get a slower shortlist when the advert mixes those duties, or when it asks for every manufacturer and every qualification at once. Write the advert for the work the person will actually do.",
+      },
+      {
+        heading: "What usually slows a search",
+        body:
+          "Many capable engineers are already employed and will not reply to a general advert. The search also slows when the location, call-out pattern or travel is unclear, or when the package is described only as competitive. Candidates need the area, the type of equipment, whether the role is service or installation, and a real salary range before they will speak.",
+      },
+      {
+        heading: "What employers can change",
+        body:
+          "Separate service, installation and modernisation when they are different jobs. Say which area the engineer will cover and whether night or weekend call-out is part of the role. Give a salary range that matches that work. JLD Recruit then speaks to engineers directly rather than waiting for applications. If you are hiring, send the role through the employer form and we will tell you quickly if the brief is realistic.",
+      },
+    ],
   },
   {
     slug: "how-to-recruit-fire-security-engineers",
     title: "How To Recruit Fire & Security Engineers",
     description:
-      "Practical guidance for employers hiring fire alarm, CCTV and access control engineers.",
+      "How to write a fire and security vacancy so the right engineers can be found.",
     category: "Recruitment Insight",
-    planned: true,
+    planned: false,
+    sections: [
+      {
+        heading: "Name the systems",
+        body:
+          "Fire alarm, intruder alarm, CCTV and access control are different skills. An engineer who commissions one of them is not automatically the right person for all four. Say which systems the role covers, whether the work is installation, service or both, and whether the engineer works from a van in a set area.",
+      },
+      {
+        heading: "Ask for evidence that matches the job",
+        body:
+          "Useful evidence is recent hands-on work on the stated systems, a clean driving licence where the role is mobile, and any manufacturer or inspection experience the site actually needs. A long list of every possible certificate puts off good engineers. Keep the essentials in the requirements and move the rest to desirable.",
+      },
+      {
+        heading: "The employer next step",
+        body:
+          "Send the location, the systems, the salary range and how quickly you need someone. JLD Recruit uses that brief to approach engineers who are not sitting on job boards. You can start from the employer form, or read the fire and security recruitment page for the disciplines we cover.",
+      },
+    ],
   },
   {
     slug: "why-refrigeration-engineers-are-in-short-supply",
     title: "Why Refrigeration Engineers Are In Short Supply",
     description:
-      "Overview of refrigeration and HVAC recruitment challenges and proactive hiring approaches.",
+      "Why refrigeration and air conditioning service roles need a clear brief, and how employers can respond.",
     category: "Recruitment Insight",
-    planned: true,
+    planned: false,
+    sections: [
+      {
+        heading: "Refrigeration and air conditioning are not one job",
+        body:
+          "Commercial refrigeration, air conditioning service and wider HVAC work overlap, but an engineer who services supermarket plant is not always the person who services office air conditioning. Adverts that say refrigeration and HVAC without saying which equipment, which customers or which area produce the wrong applications and miss the right people.",
+      },
+      {
+        heading: "What makes the search harder",
+        body:
+          "The work is often mobile, with call-out and travel. Engineers who already have a manageable round will not move for an unclear patch or an unnamed package. F-gas and manufacturer experience matter for some roles and not for others, so they should be stated only when the job needs them. This article does not quote a national shortage figure, because a single official number does not describe every refrigeration or air conditioning job.",
+      },
+      {
+        heading: "A practical response",
+        body:
+          "Describe the equipment, the area and the call-out pattern, and give a salary that matches that work. Separate basic pay from overtime and allowances. If you need a refrigeration or air conditioning engineer, use the employer form and the refrigeration recruitment page. We will recruit against the real job rather than a general engineering label.",
+      },
+    ],
   },
 ];
 
@@ -155,6 +206,10 @@ export function getInsightArticle(slug: string) {
   return insightArticles.find((article) => article.slug === slug);
 }
 
+export function isInsightPublished(article: InsightArticle | undefined) {
+  return Boolean(article && !article.planned && article.sections && article.sections.length > 0);
+}
+
 export function getPublishedInsightArticles() {
-  return insightArticles.filter((article) => !article.planned);
+  return insightArticles.filter((article) => isInsightPublished(article));
 }

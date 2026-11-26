@@ -32,22 +32,25 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const insightRoutes = getPublishedInsightArticles().map(
     (article) => `/insights/${article.slug}`
   );
-  const jobRoutes = jobs.map((job) => `/jobs/${job.slug}`);
-
-  const allRoutes = [
+  const pageRoutes = [
     ...staticRoutes,
     ...recruitmentRoutes,
     ...locationRoutes,
     ...insightRoutes,
-    ...jobRoutes,
   ];
 
-  const uniqueRoutes = [...new Set(allRoutes)];
-
-  return uniqueRoutes.map((route) => ({
+  const pages = [...new Set(pageRoutes)].map((route) => ({
     url: `${siteConfig.url}${route}`,
-    changeFrequency:
-      route.startsWith("/jobs") ? "weekly" : route === "" ? "weekly" : "monthly",
+    changeFrequency: route === "" ? "weekly" as const : "monthly" as const,
     priority: route === "" ? 1 : route === "/jobs" ? 0.9 : 0.8,
   }));
+
+  const jobEntries = jobs.map((job) => ({
+    url: `${siteConfig.url}/jobs/${job.slug}`,
+    ...(job.postedDate ? { lastModified: job.postedDate } : {}),
+    changeFrequency: "weekly" as const,
+    priority: 0.8,
+  }));
+
+  return [...pages, ...jobEntries];
 }

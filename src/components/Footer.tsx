@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { footerLinks, navLinks, siteConfig, ukWideRecruitmentSeo, ukWideServicesSeo } from "@/lib/constants";
+import { footerExploreLinks, footerLinks, siteConfig, ukWideRecruitmentSeo, ukWideServicesSeo } from "@/lib/constants";
 import { SocialLinks } from "./SocialLinks";
 
 export function Footer() {
@@ -29,10 +29,10 @@ export function Footer() {
 
           <div>
             <h2 className="text-sm font-semibold uppercase tracking-wider text-white">
-              Quick Links
+              Explore
             </h2>
             <ul className="mt-4 space-y-2">
-              {navLinks.map((link) => (
+              {footerExploreLinks.map((link) => (
                 <li key={link.href}>
                   <Link
                     href={link.href}
@@ -50,30 +50,6 @@ export function Footer() {
               Recruitment Solutions
             </h2>
             <ul className="mt-4 space-y-2">
-              <li>
-                <Link
-                  href="/services/permanent-recruitment"
-                  className="text-sm text-brand-200 transition-colors hover:text-white"
-                >
-                  Permanent Recruitment
-                </Link>
-              </li>
-              <li>
-                <Link
-                  href="/jobs"
-                  className="text-sm text-brand-200 transition-colors hover:text-white"
-                >
-                  Current Jobs
-                </Link>
-              </li>
-              <li>
-                <Link
-                  href="/sectors"
-                  className="text-sm text-brand-200 transition-colors hover:text-white"
-                >
-                  Sectors We Recruit For
-                </Link>
-              </li>
               {footerLinks.map((link) => (
                 <li key={link.href}>
                   <Link

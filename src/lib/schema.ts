@@ -9,6 +9,7 @@ type ParsedSalary =
   | { kind: "max"; value: number };
 
 export function parseSalaryRange(salary: string): ParsedSalary | null {
+  const minimumMarker = /(?:£\s*\d[\d,]*(?:\.\d+)?\s*\+)|\bfrom\b/i.test(salary);
   const cleaned = salary.replace(/plus overtime/gi, "").replace(/\+/g, "").trim();
 
   if (/\b(approximately|approx\.?|depending on experience)\b/i.test(cleaned)) {
@@ -30,7 +31,7 @@ export function parseSalaryRange(salary: string): ParsedSalary | null {
 
   if (values.length === 1) {
     if (/\bup to\b/i.test(cleaned)) return { kind: "max", value: values[0] };
-    if (/\bfrom\b/i.test(cleaned)) return { kind: "min", value: values[0] };
+    if (minimumMarker) return { kind: "min", value: values[0] };
     return { kind: "single", value: values[0] };
   }
 
@@ -76,6 +77,7 @@ export function getOrganizationSchema() {
     "@context": "https://schema.org",
     "@type": "Organization",
     name: siteConfig.legalName,
+    alternateName: "JLD Recruit",
     url: siteConfig.url,
     logo: `${siteConfig.url}${siteConfig.logo}`,
     description: siteConfig.description,
@@ -116,7 +118,6 @@ export function getProfessionalServiceSchema() {
     description: siteConfig.description,
     telephone: `+44${siteConfig.phone.replace(/^0/, "")}`,
     email: siteConfig.email,
-    priceRange: "$$",
     areaServed: [
       { "@type": "Country", name: "United Kingdom" },
       { "@type": "AdministrativeArea", name: "England" },
@@ -242,30 +243,39 @@ const SALARY_UNIT = {
   year: "YEAR",
 } as const;
 
-function jobPostingDescription(job: JobListing) {
-  const sections = [
-    job.summary,
-    ...job.overview,
-    job.workingHours ? `Working hours: ${job.workingHours}` : "",
-    job.responsibilities.length
-      ? `Responsibilities:\n${job.responsibilities.map((item) => `- ${item}`).join("\n")}`
-      : "",
-    job.requirements.length
-      ? `Requirements:\n${job.requirements.map((item) => `- ${item}`).join("\n")}`
-      : "",
-    job.benefits.length
-      ? `Benefits:\n${job.benefits.map((item) => `- ${item}`).join("\n")}`
-      : "",
-  ];
+function escapeHtml(value: string) {
+  return value
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
 
-  return sections
-    .map((section) => section.trim())
+function htmlList(heading: string, items: string[]) {
+  if (items.length === 0) return "";
+  return `<h2>${escapeHtml(heading)}</h2><ul>${items
+    .map((item) => `<li>${escapeHtml(item)}</li>`)
+    .join("")}</ul>`;
+}
+
+function jobPostingDescription(job: JobListing) {
+  const contract = [job.workPattern, job.type].filter(Boolean).join(", ");
+  return [
+    `<p>${escapeHtml(job.summary)}</p>`,
+    ...job.overview.map((paragraph) => `<p>${escapeHtml(paragraph)}</p>`),
+    contract ? `<p>${escapeHtml(contract)}</p>` : "",
+    job.workingHours ? `<p>Working hours: ${escapeHtml(job.workingHours)}</p>` : "",
+    htmlList("Key Responsibilities", job.responsibilities),
+    htmlList("Requirements", job.requirements),
+    htmlList("Desirable", job.desirable),
+    htmlList("Benefits", job.benefits),
+  ]
     .filter(Boolean)
-    .join("\n\n");
+    .join("");
 }
 
 function verifiedEmploymentType(job: JobListing) {
-  const text = `${job.type} ${job.workingHours}`;
+  const text = `${job.workPattern} ${job.workingHours}`;
   if (/\bfull[-\s]?time\b/i.test(text)) return "FULL_TIME";
   if (/\bpart[-\s]?time\b/i.test(text)) return "PART_TIME";
   return undefined;
@@ -311,6 +321,11 @@ export function getJobPostingSchema(job: JobListing) {
     ...(job.closingDate ? { validThrough: job.closingDate } : {}),
     ...(employmentType ? { employmentType } : {}),
     directApply: true,
+    identifier: {
+      "@type": "PropertyValue",
+      name: job.employerConfidential ? "confidential" : siteConfig.legalName,
+      value: job.id,
+    },
     hiringOrganization: hiringOrganization(job),
     jobLocation: {
       "@type": "Place",

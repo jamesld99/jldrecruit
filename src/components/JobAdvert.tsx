@@ -66,6 +66,14 @@ export function JobAdvert({
                 <dt className="text-xs font-semibold uppercase tracking-wider text-navy-500">Location</dt>
                 <dd className="mt-1 font-medium text-navy-900">{placeLabel(job)}</dd>
               </div>
+              {job.workPattern || job.type ? (
+                <div>
+                  <dt className="text-xs font-semibold uppercase tracking-wider text-navy-500">Contract</dt>
+                  <dd className="mt-1 font-medium text-navy-900">
+                    {[job.workPattern, job.type].filter(Boolean).join(", ")}
+                  </dd>
+                </div>
+              ) : null}
               {job.salary ? (
                 <div>
                   <dt className="text-xs font-semibold uppercase tracking-wider text-navy-500">Salary</dt>

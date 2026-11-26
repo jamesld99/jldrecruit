@@ -6,6 +6,7 @@ import { JobAdvert } from "@/components/JobAdvert";
 import { SchemaScript } from "@/components/SchemaScript";
 import { isEnquiryTestMode } from "@/lib/enquiry";
 import { getJobBySlug, getPublicJobSlugs, jobAdvertIsComplete, type JobListing } from "@/lib/jobs";
+import { closingDateHasPassed } from "@/lib/vacancies";
 import { createMetadata } from "@/lib/metadata";
 import { getBreadcrumbSchema, getJobPostingSchema } from "@/lib/schema";
 
@@ -54,7 +55,10 @@ export async function generateMetadata({ params }: Props) {
     title: job.seoTitle,
     description: job.metaDescription,
     path: `/jobs/${job.slug}`,
-    noIndex: job.status !== "open" || !jobAdvertIsComplete(job),
+    noIndex:
+      job.status !== "open" ||
+      !jobAdvertIsComplete(job) ||
+      closingDateHasPassed(job.closingDate),
     keywords: [
       `${job.title} jobs ${job.location}`,
       `${job.sector} jobs ${job.region || job.location}`,
@@ -70,8 +74,11 @@ export default async function JobDetailPage({ params }: Props) {
   if (!job) notFound();
   if (job.status === "open" && !jobAdvertIsComplete(job)) notFound();
 
-  const isOpen = job.status === "open" && jobAdvertIsComplete(job);
-  const unavailable = unavailableCopy(job.status);
+  const isOpen =
+    job.status === "open" &&
+    jobAdvertIsComplete(job) &&
+    !closingDateHasPassed(job.closingDate);
+  const unavailable = unavailableCopy(closingDateHasPassed(job.closingDate) ? "closed" : job.status);
   const jobSchema = getJobPostingSchema(job);
   return (
     <>

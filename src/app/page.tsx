@@ -8,13 +8,21 @@ import { RecruitmentSolutions } from "@/components/RecruitmentSolutions";
 import { SchemaScript } from "@/components/SchemaScript";
 import { WhyChooseSection } from "@/components/WhyChooseSection";
 import { EnquiryForms } from "@/components/EnquiryForms";
-import { faqs, primarySectors, siteConfig, ukWideMessage } from "@/lib/constants";
+import { primarySectors, siteConfig } from "@/lib/constants";
 import { isCvUploadAvailable, isEmployerDeliveryTest, isLocalFormPreview } from "@/lib/enquiry";
 import { getGoogleReviewsDisplay } from "@/lib/google-reviews";
 import { getJobs } from "@/lib/jobs";
-import { getFaqSchema, getGoogleReviewsSchema, getWebPageSchema } from "@/lib/schema";
+import { createMetadata } from "@/lib/metadata";
+import { getWebPageSchema } from "@/lib/schema";
 
 export const revalidate = 300;
+
+export const metadata = createMetadata({
+  title: "Engineering & Automotive Recruitment UK | JLD Recruit",
+  description: siteConfig.description,
+  path: "/",
+  absoluteTitle: true,
+});
 
 export default async function HomePage() {
   const [jobs, googleReviewsDisplay] = await Promise.all([
@@ -31,10 +39,6 @@ export default async function HomePage() {
             siteConfig.description,
             "/"
           ),
-          getFaqSchema(faqs),
-          ...(googleReviewsDisplay?.mode === "reviews"
-            ? [getGoogleReviewsSchema(googleReviewsDisplay.data)]
-            : []),
         ]}
       />
 
@@ -64,7 +68,7 @@ export default async function HomePage() {
                 </Button>
               </div>
               <p className="mt-6 text-sm font-medium text-brand-600">
-                {ukWideMessage} Direct access to James &middot; Headhunting included
+                Direct access to James &middot; Headhunting included
               </p>
             </div>
             <div className="rounded-2xl border border-brand-200 bg-white p-6 card-shadow sm:p-8">

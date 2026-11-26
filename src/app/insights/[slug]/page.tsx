@@ -4,7 +4,7 @@ import { Button } from "@/components/Button";
 import { CTASection } from "@/components/CTASection";
 import { SchemaScript } from "@/components/SchemaScript";
 import { siteConfig } from "@/lib/constants";
-import { getInsightArticle, insightArticles } from "@/lib/insights";
+import { getInsightArticle, insightArticles, isInsightPublished } from "@/lib/insights";
 import { createMetadata } from "@/lib/metadata";
 import { getBreadcrumbSchema, getWebPageSchema } from "@/lib/schema";
 
@@ -25,7 +25,7 @@ export async function generateMetadata({ params }: Props) {
     title: article.title,
     description: article.description,
     path: `/insights/${article.slug}`,
-    noIndex: article.planned,
+    noIndex: !isInsightPublished(article),
     keywords: [
       article.title.toLowerCase(),
       "engineering recruitment UK",
@@ -40,7 +40,7 @@ export default async function InsightArticlePage({ params }: Props) {
 
   if (!article) notFound();
 
-  const isPublished = !article.planned && article.sections && article.sections.length > 0;
+  const isPublished = isInsightPublished(article);
 
   return (
     <>
