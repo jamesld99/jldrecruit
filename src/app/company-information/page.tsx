@@ -72,28 +72,12 @@ export default function CompanyInformationPage() {
           </ul>
           <h2>Registered office</h2>
           <p>
-            The address below was supplied by the company&apos;s accountant for
-            the registered office record. It is not shown as a JLD Recruit
-            office, and clients and candidates should not visit it. Recruitment
-            enquiries stay with James by phone or email. This page does not show
-            a map.
+            The registered office will be published on this page when it matches
+            the current Companies House record and James has approved the
+            wording. It will appear here only. It will not be shown as a place
+            to visit, on a map, or as a recruitment office.
           </p>
-          <address>
-            JLD Recruit Ltd
-            <br />
-            c/o Logic Accounts Limited
-            <br />
-            5 Wesley Lane
-            <br />
-            Saltash
-            <br />
-            PL12 6TT
-          </address>
-          <p>
-            Confirmation that this address is the registered office on the
-            Companies House record is still outstanding. The residential address
-            is not published.
-          </p>
+          <p>The residential address is not published.</p>
         </div>
       </section>
     </>

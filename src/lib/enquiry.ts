@@ -22,8 +22,36 @@ export function isHostedDeployment() {
  * Local fixtures and mock delivery need this exact value.
  * A missing hosting variable is not enough, and a hosting variable always wins.
  */
+function declaredLoopbackBind() {
+  const bind = process.env.JLD_QA_BIND?.trim().toLowerCase();
+  return bind === "127.0.0.1" || bind === "localhost" || bind === "::1";
+}
+
+/**
+ * Local fixtures need the QA switch, an explicit loopback launch, and no hosting variable.
+ * The request host is not enough to grant this.
+ */
 export function localQaAuthorised() {
-  return process.env.JLD_LOCAL_QA === "authorised" && !isHostedDeployment();
+  return process.env.JLD_LOCAL_QA === "authorised" && declaredLoopbackBind() && !isHostedDeployment();
+}
+
+function loopbackHostname(value: string) {
+  const trimmed = value.trim().toLowerCase();
+  const host = trimmed.startsWith("[") ? trimmed.slice(1, trimmed.indexOf("]")) : trimmed.split(":")[0];
+  return host === "127.0.0.1" || host === "localhost" || host === "::1";
+}
+
+/** Extra refusal for a public-looking authority. It does not grant access on its own. */
+export function localRequestAuthority(request: Request) {
+  const values = [request.headers.get("host")];
+  try {
+    values.push(new URL(request.url).host);
+  } catch {
+    values.push("");
+  }
+  const forwarded = request.headers.get("x-forwarded-host")?.split(",")[0]?.trim();
+  if (forwarded) values.push(forwarded);
+  return values.every((value) => typeof value === "string" && value !== "" && loopbackHostname(value));
 }
 
 /** Development tools need the local QA switch and a development process with no hosting variable. */

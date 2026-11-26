@@ -1,5 +1,5 @@
 import { localQaAuthorised } from "@/lib/enquiry";
-import { closingOnForNewVacancy } from "./vacancy-lifecycle";
+import { addCalendarDays, closingOnForNewVacancy } from "./vacancy-lifecycle";
 
 export type VacancyStatus = "draft" | "open" | "paused" | "filled" | "closed";
 
@@ -222,6 +222,38 @@ export function closingDateHasPassed(
   today = londonDateString()
 ) {
   return Boolean(closingOn && closingOn < today);
+}
+
+/** The instant a UK closing day ends: midnight at the start of the next Europe/London day. */
+export function londonValidThrough(lastOpenDay: string) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(lastOpenDay)) return undefined;
+  const nextDay = addCalendarDays(lastOpenDay, 1);
+  const [year, month, day] = nextDay.split("-").map(Number);
+  const formatter = new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Europe/London",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+    hourCycle: "h23",
+  });
+  const stamp = (instant: number) => {
+    const parts = Object.fromEntries(
+      formatter.formatToParts(new Date(instant)).map((part) => [part.type, part.value])
+    );
+    return `${parts.year}-${parts.month}-${parts.day}T${parts.hour}:${parts.minute}:${parts.second}`;
+  };
+  const utcMidnight = Date.UTC(year, month - 1, day, 0, 0, 0);
+  const instant = [utcMidnight, utcMidnight - 60 * 60 * 1000].find((value) => stamp(value) === `${nextDay}T00:00:00`);
+  if (instant === undefined) return undefined;
+  const offsetMinutes = Math.round((utcMidnight - instant) / 60000);
+  const sign = offsetMinutes >= 0 ? "+" : "-";
+  const absolute = Math.abs(offsetMinutes);
+  const hours = String(Math.floor(absolute / 60)).padStart(2, "0");
+  const minutes = String(absolute % 60).padStart(2, "0");
+  return `${nextDay}T00:00:00${sign}${hours}:${minutes}`;
 }
 
 export function getPublicVacancySlugs() {

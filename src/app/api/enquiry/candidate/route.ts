@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import {
   emailDocument,
+  developmentFormPreview,
+  enquiryAccepted,
   enquiryProblems,
   enquiryResponse,
   guardEnquiryRequest,
@@ -12,8 +14,8 @@ import {
   readField,
   readRelevantExperience,
   readRequiredPhone,
+  mockDeliveryBlocked,
   sendEnquiryEmail,
-  isEnquiryTestMode,
   isFieldError,
 } from "@/lib/enquiry-server";
 
@@ -69,8 +71,17 @@ export async function POST(request: Request) {
   const cv = await readCv(formData);
   if (isFieldError(cv)) return invalid(request, cv.error, "file");
 
-  if (isEnquiryTestMode()) {
+  if (developmentFormPreview(request)) {
     return enquiryResponse(request, { ok: true, form: "candidate", testMode: true });
+  }
+
+  if (mockDeliveryBlocked(request)) {
+    return enquiryResponse(request, {
+      ok: false,
+      status: enquiryProblems.unavailable.status,
+      error: enquiryProblems.unavailable.error,
+      reason: "unavailable",
+    });
   }
 
   const document = emailDocument(
@@ -102,11 +113,11 @@ export async function POST(request: Request) {
     ],
   });
 
-  if ("error" in sent && sent.error) {
+  if (!enquiryAccepted(sent)) {
     return enquiryResponse(request, {
       ok: false,
       status: 502,
-      error: sent.error,
+      error: "error" in sent && sent.error ? sent.error : enquiryProblems.unavailable.error,
       reason: "rejected",
     });
   }

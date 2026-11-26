@@ -1,6 +1,6 @@
 import { faqs, siteConfig } from "./constants";
 import { jobAdvertIsComplete, type JobListing } from "./jobs";
-import { closingDateHasPassed } from "./vacancies";
+import { closingDateHasPassed, londonValidThrough } from "./vacancies";
 
 type ParsedSalary =
   | { kind: "range"; minValue: number; maxValue: number }
@@ -325,6 +325,47 @@ function hiringOrganization(job: JobListing) {
   };
 }
 
+function postalPlace(address: Record<string, string>) {
+  return {
+    "@type": "Place" as const,
+    address: {
+      "@type": "PostalAddress" as const,
+      ...address,
+      addressCountry: "GB",
+    },
+  };
+}
+
+/** The public advert keeps its coverage label. Schema uses a town, a region, or the named towns. */
+function jobPlaces(job: JobListing) {
+  const label = job.location.trim();
+  const lower = label.toLowerCase();
+  const withRegion = (address: Record<string, string>) => {
+    if (job.region) address.addressRegion = job.region;
+    return postalPlace(address);
+  };
+
+  if (lower === "liverpool, manchester and stoke-on-trent region") {
+    return ["Liverpool", "Manchester", "Stoke-on-Trent"].map((town) =>
+      withRegion({ addressLocality: town })
+    );
+  }
+
+  if (
+    lower === "midlands and m6 corridor" ||
+    lower === "north wales and north west england" ||
+    lower === "north west england"
+  ) {
+    return postalPlace({ addressRegion: label });
+  }
+
+  const surrounding = /^(.*) and surrounding area$/i.exec(label);
+  const area = /^(.*) area$/i.exec(label);
+  return withRegion({
+    addressLocality: (surrounding?.[1] || area?.[1] || label).trim(),
+  });
+}
+
 export function getJobPostingSchema(job: JobListing) {
   if (
     job.status !== "open" ||
@@ -339,6 +380,7 @@ export function getJobPostingSchema(job: JobListing) {
   const baseSalary =
     job.salary && salaryUnit ? buildBaseSalarySchema(job.salary, salaryUnit) : undefined;
   const employmentType = verifiedEmploymentType(job);
+  const validThrough = job.closingDate ? londonValidThrough(job.closingDate) : undefined;
 
   return {
     "@context": "https://schema.org",
@@ -346,7 +388,7 @@ export function getJobPostingSchema(job: JobListing) {
     title: job.title,
     description: jobPostingDescription(job),
     datePosted: job.postedDate,
-    ...(job.closingDate ? { validThrough: job.closingDate } : {}),
+    ...(validThrough ? { validThrough } : {}),
     ...(employmentType ? { employmentType } : {}),
     directApply: true,
     identifier: {
@@ -355,15 +397,7 @@ export function getJobPostingSchema(job: JobListing) {
       value: job.id,
     },
     hiringOrganization: hiringOrganization(job),
-    jobLocation: {
-      "@type": "Place",
-      address: {
-        "@type": "PostalAddress",
-        addressLocality: job.location,
-        ...(job.region ? { addressRegion: job.region } : {}),
-        addressCountry: "GB",
-      },
-    },
+    jobLocation: jobPlaces(job),
     ...(baseSalary ? { baseSalary } : {}),
     url: `${siteConfig.url}/jobs/${job.slug}`,
   };

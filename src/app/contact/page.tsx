@@ -1,3 +1,4 @@
+import { connection } from "next/server";
 import { EnquiryForms } from "@/components/EnquiryForms";
 import { FAQ } from "@/components/FAQ";
 import { SchemaScript } from "@/components/SchemaScript";
@@ -6,6 +7,8 @@ import { faqs, siteConfig, ukWideServicesSeo } from "@/lib/constants";
 import { isEmployerDeliveryTest, isEnquiryFormAvailable, isLocalFormPreview } from "@/lib/enquiry";
 import { createMetadata } from "@/lib/metadata";
 import { getBreadcrumbSchema, getFaqSchema, getWebPageSchema } from "@/lib/schema";
+
+export const dynamic = "force-dynamic";
 
 export const metadata = createMetadata({
   title: "Contact",
@@ -19,7 +22,8 @@ export const metadata = createMetadata({
   ],
 });
 
-export default function ContactPage() {
+export default async function ContactPage() {
+  await connection();
   return (
     <>
       <SchemaScript

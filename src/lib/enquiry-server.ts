@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { Resend } from "resend";
 import { CURRENT_LOCATION_ERROR, currentLocationIsValid, isRelevantExperience } from "@/lib/candidate-questions";
 import { siteConfig } from "@/lib/constants";
-import { isEnquiryMockTransport, isHostedDeployment } from "@/lib/enquiry";
+import { isEnquiryMockTransport, isHostedDeployment, localDevelopmentAuthorised, localRequestAuthority } from "@/lib/enquiry";
 import { MAX_CV_BYTES, MAX_REQUEST_BYTES } from "@/lib/enquiry-limits";
 
 const ALLOWED_CV_EXTENSIONS = [".pdf", ".doc", ".docx"] as const;
@@ -35,7 +35,15 @@ type EnquirySuccess = {
 export type FieldResult = { value: string } | { error: string };
 
 export function isEnquiryTestMode() {
-  return process.env.NODE_ENV === "development";
+  return localDevelopmentAuthorised();
+}
+
+export function developmentFormPreview(request: Request) {
+  return isEnquiryTestMode() && localRequestAuthority(request);
+}
+
+export function mockDeliveryBlocked(request: Request) {
+  return isEnquiryMockTransport() && !localRequestAuthority(request);
 }
 
 export function isFieldError<T extends object>(result: T | { error: string }): result is { error: string } {
@@ -410,10 +418,10 @@ export async function sendEnquiryEmail(
     text: string;
     html: string;
     attachments?: Array<{ filename: string; content: string; contentType: string }>;
-  }) => Promise<{ error?: unknown }>
+  }) => Promise<{ data?: { id?: string | null } | null; error?: unknown }>
 ) {
   if (isEnquiryMockTransport()) {
-    return { ok: true as const };
+    return { ok: true as const, id: "local-qa" };
   }
 
   const apiKey = process.env.RESEND_API_KEY?.trim();
@@ -428,14 +436,23 @@ export async function sendEnquiryEmail(
     html: input.html,
     attachments: input.attachments,
   };
-  const { error } = send
-    ? await send(message)
-    : await new Resend(apiKey).emails.send(message);
-
-  if (error) {
+  let result: { data?: { id?: string | null } | null; error?: unknown };
+  try {
+    result = send ? await send(message) : await new Resend(apiKey).emails.send(message);
+  } catch {
     console.error("Enquiry email was not accepted by the sending service.");
     return { error: "The submission could not be sent. Please try again or email James directly." };
   }
 
-  return { ok: true as const };
+  const id = typeof result.data?.id === "string" ? result.data.id.trim() : "";
+  if (result.error || !id) {
+    console.error("Enquiry email was not accepted by the sending service.");
+    return { error: "The submission could not be sent. Please try again or email James directly." };
+  }
+
+  return { ok: true as const, id };
+}
+
+export function enquiryAccepted(result: { ok?: boolean; id?: string; error?: string }) {
+  return result.ok === true && typeof result.id === "string" && result.id.trim() !== "";
 }

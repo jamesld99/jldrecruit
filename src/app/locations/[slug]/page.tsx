@@ -6,7 +6,7 @@ import {
   type SeoLandingContent,
 } from "@/components/SeoLandingPage";
 import { getJobs } from "@/lib/jobs";
-import { jobsForLocationPage, vacancyIsInArea } from "@/lib/location-jobs";
+import { jobsForLocationPage, vacancyGroup } from "@/lib/location-jobs";
 import { getLocationPage, locationPages } from "@/lib/location-pages";
 
 export const dynamic = "force-dynamic";
@@ -48,8 +48,9 @@ export default async function LocationPage({ params }: Props) {
   if (!page) notFound();
 
   const matches = jobsForLocationPage(page, await getJobs());
-  const based = matches.filter((job) => vacancyIsInArea(page, job));
-  const nearby = matches.filter((job) => !based.includes(job));
+  const based = matches.filter((job) => vacancyGroup(page, job) === "workplace");
+  const regional = matches.filter((job) => vacancyGroup(page, job) === "regional");
+  const nearby = matches.filter((job) => vacancyGroup(page, job) === "nearby");
   const vacancyLink = (job: (typeof matches)[number]) => ({
     title: job.title,
     href: `/jobs/${job.slug}`,
@@ -77,6 +78,7 @@ export default async function LocationPage({ params }: Props) {
     pagePath: `/locations/${page.slug}`,
     breadcrumbParent: { name: "UK Coverage", url: "/uk-coverage" },
     currentVacancies: based.slice(0, 6).map(vacancyLink),
+    regionalVacancies: regional.slice(0, 6).map(vacancyLink),
     nearbyVacancies: nearby.slice(0, 6).map(vacancyLink),
   };
 

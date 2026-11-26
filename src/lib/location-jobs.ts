@@ -40,6 +40,20 @@ export function vacancyIsInArea(
   return jobRegion === place || jobRegion.includes(place);
 }
 
+/** A multi-town or regional advert is not labelled as a single workplace. */
+export function vacancyGroup(
+  page: { location: string },
+  job: { location: string; region?: string }
+): "workplace" | "regional" | "nearby" {
+  const label = job.location.toLowerCase();
+  const severalPlaces = /,|\band\b|corridor/.test(label);
+  if (vacancyIsInArea(page, job) && !severalPlaces) return "workplace";
+  if (severalPlaces || /england|wales|scotland|midlands|yorkshire|corridor|region|surrounding/.test(label)) {
+    return "regional";
+  }
+  return "nearby";
+}
+
 export function jobsForLocationPage(
   page: { role: string; location: string; region: string },
   jobs: JobListing[]

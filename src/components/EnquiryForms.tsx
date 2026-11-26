@@ -618,62 +618,50 @@ export function EnquiryForms({
   previewOnly?: boolean;
   employerDeliveryTest?: boolean;
 }) {
-  const [activeTab, setActiveTab] = useState<FormType>(defaultTab);
-
   useEffect(() => {
-    if (window.location.hash === "#candidates") {
-      setActiveTab("candidate");
-    }
+    if (window.location.hash !== "#candidates") return;
+    const candidate = document.getElementById("audience-candidate");
+    if (candidate instanceof HTMLInputElement) candidate.checked = true;
   }, []);
 
   return (
-    <div>
-      <div className="mb-8 flex rounded-full border border-brand-200 bg-brand-50/60 p-1">
-        <button
-          type="button"
-          onClick={() => setActiveTab("employer")}
-          className={`flex-1 rounded-full px-4 py-2.5 text-sm font-semibold transition-colors ${
-            activeTab === "employer"
-              ? "bg-white text-brand-700 shadow-sm"
-              : "text-navy-600 hover:text-brand-700"
-          }`}
-        >
-          I&apos;m hiring
-        </button>
-        <button
-          type="button"
-          onClick={() => setActiveTab("candidate")}
-          className={`flex-1 rounded-full px-4 py-2.5 text-sm font-semibold transition-colors ${
-            activeTab === "candidate"
-              ? "bg-white text-brand-700 shadow-sm"
-              : "text-navy-600 hover:text-brand-700"
-          }`}
-        >
-          I&apos;m looking for work
-        </button>
+    <div className="enquiry-switch">
+      <div className="mb-8 flex rounded-full border border-brand-200 bg-brand-50/60 p-1" role="radiogroup" aria-label="Who is contacting JLD Recruit">
+        <input
+          className="enquiry-choice"
+          type="radio"
+          name="enquiry-audience"
+          id="audience-employer"
+          defaultChecked={defaultTab !== "candidate"}
+        />
+        <label htmlFor="audience-employer">I&apos;m hiring</label>
+        <input className="enquiry-choice" type="radio" name="enquiry-audience" id="audience-candidate" defaultChecked={defaultTab === "candidate"} />
+        <label htmlFor="audience-candidate">I&apos;m looking for work</label>
       </div>
+      <p className="mb-6 text-sm text-navy-700">
+        <a href="#candidates">Register as a candidate</a>
+        {" "}
+        works without JavaScript. Employers can use the hiring form on this page.
+      </p>
 
-      {activeTab === "employer" ? (
-        <div>
-          <h2 className="mb-2 text-xl font-bold text-navy-900">Submit a vacancy</h2>
-          <p className="mb-6 text-sm text-navy-600">
-            Tell us about the role you need to fill. James will respond directly with next steps.
-          </p>
-          <EmployerEnquiryForm
-            emailDeliveryAvailable={emailDeliveryAvailable || employerDeliveryTest}
-            previewOnly={previewOnly}
-            employerDeliveryTest={employerDeliveryTest}
-          />
-        </div>
-      ) : (
-        <div id="candidates">
-          <h2 className="mb-2 text-xl font-bold text-navy-900">Register your interest</h2>
-          <p className="mb-6 text-sm text-navy-600">
-            Register your interest and send your CV to James. Our service is free for candidates.
-          </p>
-          <CandidateEnquiryForm emailDeliveryAvailable={emailDeliveryAvailable} previewOnly={previewOnly} />
-        </div>
-      )}
+      <div id="employers" className="enquiry-panel-employer">
+        <h2 className="mb-2 text-xl font-bold text-navy-900">Submit a vacancy</h2>
+        <p className="mb-6 text-sm text-navy-600">
+          Tell James the role, where the work is based, the pay if it is agreed, and how soon you need someone. If a detail is not agreed yet, write To be confirmed. He uses this to see whether he can help and what to ask next.
+        </p>
+        <EmployerEnquiryForm
+          emailDeliveryAvailable={emailDeliveryAvailable || employerDeliveryTest}
+          previewOnly={previewOnly}
+          employerDeliveryTest={employerDeliveryTest}
+        />
+      </div>
+      <div id="candidates" className="enquiry-panel-candidate">
+        <h2 className="mb-2 text-xl font-bold text-navy-900">Register your interest</h2>
+        <p className="mb-6 text-sm text-navy-600">
+          Register your interest and send your CV to James. Our service is free for candidates.
+        </p>
+        <CandidateEnquiryForm emailDeliveryAvailable={emailDeliveryAvailable} previewOnly={previewOnly} />
+      </div>
     </div>
   );
 }

@@ -2,6 +2,8 @@ import { jobAdvertIsComplete } from "@/lib/jobs";
 import { closingDateHasPassed, getVacancyBySlug } from "@/lib/vacancies";
 import {
   emailDocument,
+  developmentFormPreview,
+  enquiryAccepted,
   enquiryProblems,
   enquiryResponse,
   guardEnquiryRequest,
@@ -13,8 +15,8 @@ import {
   readField,
   readRelevantExperience,
   readRequiredPhone,
+  mockDeliveryBlocked,
   sendEnquiryEmail,
-  isEnquiryTestMode,
   isFieldError,
 } from "@/lib/enquiry-server";
 import { siteConfig } from "@/lib/constants";
@@ -84,15 +86,24 @@ export async function POST(request: Request) {
     return invalid(request, enquiryProblems.closed.error, "closed");
   }
 
-  if (!isEnquiryTestMode() && (!vacancy || !open)) {
+  if (!developmentFormPreview(request) && (!vacancy || !open)) {
     return invalid(request, enquiryProblems.closed.error, "closed");
   }
 
   const cv = await readCv(formData);
   if (isFieldError(cv)) return invalid(request, cv.error, "file");
 
-  if (isEnquiryTestMode()) {
+  if (developmentFormPreview(request)) {
     return enquiryResponse(request, { ok: true, form: "application", testMode: true });
+  }
+
+  if (mockDeliveryBlocked(request)) {
+    return enquiryResponse(request, {
+      ok: false,
+      status: enquiryProblems.unavailable.status,
+      error: enquiryProblems.unavailable.error,
+      reason: "unavailable",
+    });
   }
 
   if (!vacancy || !open) {
@@ -129,11 +140,11 @@ export async function POST(request: Request) {
     ],
   });
 
-  if ("error" in sent && sent.error) {
+  if (!enquiryAccepted(sent)) {
     return enquiryResponse(request, {
       ok: false,
       status: 502,
-      error: sent.error,
+      error: "error" in sent && sent.error ? sent.error : enquiryProblems.unavailable.error,
       reason: "rejected",
     });
   }

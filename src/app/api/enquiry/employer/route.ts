@@ -1,15 +1,17 @@
 import {
   emailDocument,
   enquiryProblems,
+  developmentFormPreview,
+  enquiryAccepted,
   enquiryResponse,
   guardEnquiryRequest,
+  mockDeliveryBlocked,
   honeypotFilled,
   readEmail,
   readEnquiryForm,
   readField,
   readPhone,
   sendEnquiryEmail,
-  isEnquiryTestMode,
   isFieldError,
 } from "@/lib/enquiry-server";
 import { isEmployerDeliveryTest } from "@/lib/enquiry";
@@ -63,8 +65,17 @@ export async function POST(request: Request) {
   if (isFieldError(urgency)) return invalid(request, urgency.error);
   if (isFieldError(message)) return invalid(request, message.error);
 
-  if (isEnquiryTestMode() && !isEmployerDeliveryTest()) {
+  if (developmentFormPreview(request) && !isEmployerDeliveryTest()) {
     return enquiryResponse(request, { ok: true, form: "employer", testMode: true });
+  }
+
+  if (mockDeliveryBlocked(request)) {
+    return enquiryResponse(request, {
+      ok: false,
+      status: enquiryProblems.unavailable.status,
+      error: enquiryProblems.unavailable.error,
+      reason: "unavailable",
+    });
   }
 
   const deliveryTest = isEmployerDeliveryTest();
@@ -95,11 +106,11 @@ export async function POST(request: Request) {
     html: document.html,
   });
 
-  if ("error" in sent && sent.error) {
+  if (!enquiryAccepted(sent)) {
     return enquiryResponse(request, {
       ok: false,
       status: 502,
-      error: sent.error,
+      error: "error" in sent && sent.error ? sent.error : enquiryProblems.unavailable.error,
       reason: "rejected",
     });
   }

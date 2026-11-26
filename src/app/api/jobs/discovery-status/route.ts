@@ -1,9 +1,13 @@
 import { NextResponse } from "next/server";
-import { isHostedDeployment } from "@/lib/enquiry";
+import { localQaAuthorised, localRequestAuthority } from "@/lib/enquiry";
 import { latestExpiryNotifications } from "@/lib/jobs";
 
-export async function GET() {
-  if (isHostedDeployment() || process.env.VACANCY_EXPIRY_FIXTURE !== "local") {
+export async function GET(request: Request) {
+  if (
+    !localQaAuthorised() ||
+    process.env.VACANCY_EXPIRY_FIXTURE !== "local" ||
+    !localRequestAuthority(request)
+  ) {
     return new NextResponse(null, { status: 404 });
   }
 

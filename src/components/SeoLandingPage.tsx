@@ -24,6 +24,7 @@ export type SeoLandingContent = {
   pagePath: string;
   absoluteTitle?: boolean;
   currentVacancies?: { title: string; href: string; meta: string }[];
+  regionalVacancies?: { title: string; href: string; meta: string }[];
   nearbyVacancies?: { title: string; href: string; meta: string }[];
 };
 
@@ -137,6 +138,27 @@ export function SeoLandingPage({ content }: { content: SeoLandingContent }) {
             <h2 className="text-lg font-bold text-navy-900">Vacancies based in this area</h2>
             <ul className="mt-4 space-y-3">
               {content.currentVacancies.map((vacancy) => (
+                <li key={vacancy.href}>
+                  <Link href={vacancy.href} className="font-medium text-brand-700 hover:text-brand-500">
+                    {vacancy.title}
+                  </Link>
+                  <p className="text-sm text-navy-600">{vacancy.meta}</p>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </section>
+      ) : null}
+
+      {content.regionalVacancies && content.regionalVacancies.length > 0 ? (
+        <section className="pb-4">
+          <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+            <h2 className="text-lg font-bold text-navy-900">Vacancies covering a wider area</h2>
+            <p className="mt-2 max-w-3xl text-sm leading-relaxed text-navy-700">
+              These adverts name more than one workplace or a regional patch. Every town on the advert still applies.
+            </p>
+            <ul className="mt-4 space-y-3">
+              {content.regionalVacancies.map((vacancy) => (
                 <li key={vacancy.href}>
                   <Link href={vacancy.href} className="font-medium text-brand-700 hover:text-brand-500">
                     {vacancy.title}

@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { getJobs } from "../src/lib/jobs.ts";
 import { getPublishedInsightArticles } from "../src/lib/insights.ts";
-import { closingDateHasPassed, createFutureVacancy, getVacancies, getVacancyBySlug, LOCAL_EXPIRY_FIXTURE_SLUG, londonDateString } from "../src/lib/vacancies.ts";
+import { closingDateHasPassed, createFutureVacancy, getVacancies, getVacancyBySlug, LOCAL_EXPIRY_FIXTURE_SLUG, londonDateString, londonValidThrough } from "../src/lib/vacancies.ts";
 import { parseSalaryRange, getJobPostingSchema, outwardPostcode } from "../src/lib/schema.ts";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -13,7 +13,7 @@ import { closingOnForEarlyClose, closingOnForReopenedVacancy, reviewDueOn, sugge
 import { isEnquiryMockTransport, isHostingVariable, localDevelopmentAuthorised, localQaAuthorised, reviewFixtureEnabled, reviewsFetchEnabled } from "../src/lib/enquiry.ts";
 import { sendEnquiryEmail } from "../src/lib/enquiry-server.ts";
 import { locationPages } from "../src/lib/location-pages.ts";
-import { jobsForLocationPage, vacancyIsInArea } from "../src/lib/location-jobs.ts";
+import { jobsForLocationPage, vacancyGroup, vacancyIsInArea } from "../src/lib/location-jobs.ts";
 import { currentLocationIsValid, isRelevantExperience } from "../src/lib/candidate-questions.ts";
 
 const originalEnvironment = new Map(Object.entries(process.env));
@@ -23,7 +23,7 @@ function hostingNames() {
 }
 
 function useEnvironment(values: Record<string, string | undefined>) {
-  const names = new Set([...Object.keys(values), ...hostingNames(), "JLD_LOCAL_QA"]);
+  const names = new Set([...Object.keys(values), ...hostingNames(), "JLD_LOCAL_QA", "JLD_QA_BIND"]);
   const saved = new Map<string, string | undefined>();
   for (const name of names) saved.set(name, process.env[name]);
   for (const [name, value] of Object.entries(values)) {
@@ -346,7 +346,7 @@ if (!rejected) throw new Error("Discovery accepted a non-canonical URL");
 
 clearDiscoveryMemory();
 let delivered = 0;
-const restoreLocalDelivery = useEnvironment({ ...withoutHosting(), JLD_LOCAL_QA: "authorised" });
+const restoreLocalDelivery = useEnvironment({ ...withoutHosting(), JLD_LOCAL_QA: "authorised", JLD_QA_BIND: "127.0.0.1" });
 try {
   const throughEntry = await deliverDiscovery(plan, {
     approved: true,
@@ -389,6 +389,7 @@ if (!locationPages.some((page) => page.slug === "hgv-recruitment-glasgow")) {
 const restoreLocalFixtures = useEnvironment({
   ...withoutHosting(),
   JLD_LOCAL_QA: "authorised",
+  JLD_QA_BIND: "127.0.0.1",
   REVIEWS_FIXTURE: "local",
   ENQUIRY_TRANSPORT: "mock",
   VACANCY_EXPIRY_FIXTURE: "local",
@@ -820,8 +821,10 @@ const isolatedMessage = {
 let isolatedSeen: { from: string; to: string[]; replyTo: string; subject: string } | undefined;
 const isolatedAccepted = await sendEnquiryEmail(isolatedMessage, async (sent) => {
   isolatedSeen = sent;
-  return {};
+  return { data: { id: "synthetic-acceptance" } };
 });
+const isolatedBlank = await sendEnquiryEmail(isolatedMessage, async () => ({ data: {} }));
+if ("ok" in isolatedBlank && isolatedBlank.ok) throw new Error("A provider response without an acceptance id was reported as success");
 if (!isolatedAccepted.ok || !isolatedSeen?.from.includes("jldrecruit.co.uk") || isolatedSeen.replyTo !== isolatedMessage.replyTo) {
   throw new Error("An accepted isolated transport did not keep the enquiry");
 }
@@ -876,6 +879,18 @@ if (!vacancyIsInArea(areaPage("fire-security-recruitment-devon"), listedJob("fir
 }
 if (!vacancyIsInArea(areaPage("fire-security-recruitment-yorkshire"), listedJob("security-systems-engineer-castleford"))) {
   throw new Error("The Castleford vacancy was left outside Yorkshire");
+}
+if (vacancyGroup(areaPage("lift-engineer-recruitment-manchester"), listedJob("lift-installation-engineer-liverpool-manchester-stoke")) !== "regional") {
+  throw new Error("The three-city lift advert was labelled as a single Manchester workplace");
+}
+if (londonValidThrough("2026-11-26") !== "2026-11-27T00:00:00+00:00") {
+  throw new Error("The winter vacancy deadline was not midnight UK time");
+}
+if (londonValidThrough("2027-07-01") !== "2027-07-02T00:00:00+01:00") {
+  throw new Error("The summer vacancy deadline did not use British Summer Time");
+}
+if (readFileSync(new URL("../src/app/company-information/page.tsx", import.meta.url), "utf8").includes("PL12 6TT")) {
+  throw new Error("The unapproved registered office was rendered");
 }
 
 const firstParagraphs = locationPages.map((page) => page.overview[0]);

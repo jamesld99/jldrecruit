@@ -124,3 +124,65 @@ body {
 .text-highlight {
   @apply bg-gradient-to-r from-brand-600 to-brand-500 bg-clip-text text-transparent;
 }
+
+.enquiry-choice {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.enquiry-switch label[for="audience-employer"],
+.enquiry-switch label[for="audience-candidate"] {
+  flex: 1 1 0;
+  cursor: pointer;
+  border-radius: 9999px;
+  padding: 0.625rem 1rem;
+  text-align: center;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: #486581;
+}
+
+#audience-employer:focus-visible + label,
+#audience-candidate:focus-visible + label {
+  outline: 2px solid #0078c8;
+  outline-offset: 2px;
+}
+
+#audience-employer:checked + label,
+#audience-candidate:checked + label {
+  background: #fff;
+  color: #005a9e;
+  box-shadow: 0 1px 2px rgb(16 42 67 / 0.08);
+}
+
+.enquiry-panel-candidate {
+  display: none;
+}
+
+.enquiry-switch:has(#audience-candidate:checked) .enquiry-panel-employer,
+.enquiry-switch:has(#candidates:target) .enquiry-panel-employer {
+  display: none;
+}
+
+.enquiry-switch:has(#audience-candidate:checked) .enquiry-panel-candidate,
+.enquiry-switch:has(#candidates:target) .enquiry-panel-candidate {
+  display: block;
+}
+
+.enquiry-switch:has(#candidates:target) label[for="audience-candidate"] {
+  background: #fff;
+  color: #005a9e;
+}
+
+.enquiry-switch:has(#candidates:target) label[for="audience-employer"] {
+  background: transparent;
+  color: #486581;
+  box-shadow: none;
+}
