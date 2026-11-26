@@ -11,6 +11,11 @@ export function isEnquiryMockTransport() {
   return process.env.ENQUIRY_TRANSPORT === "mock";
 }
 
+/** Shows the forms when mail can be delivered, when the local mock is on, or on a machine that is not Vercel. */
+export function isEnquiryFormAvailable() {
+  return isCvUploadAvailable() || isEnquiryMockTransport() || !process.env.VERCEL_ENV;
+}
+
 export function isEmployerDeliveryTest() {
   return (
     process.env.NODE_ENV === "development" &&

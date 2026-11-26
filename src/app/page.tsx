@@ -9,7 +9,7 @@ import { SchemaScript } from "@/components/SchemaScript";
 import { WhyChooseSection } from "@/components/WhyChooseSection";
 import { EnquiryForms } from "@/components/EnquiryForms";
 import { primarySectors, siteConfig } from "@/lib/constants";
-import { isCvUploadAvailable, isEmployerDeliveryTest, isLocalFormPreview } from "@/lib/enquiry";
+import { isEmployerDeliveryTest, isEnquiryFormAvailable, isLocalFormPreview } from "@/lib/enquiry";
 import { getGoogleReviewsDisplay } from "@/lib/google-reviews";
 import { getJobs } from "@/lib/jobs";
 import { createMetadata } from "@/lib/metadata";
@@ -74,7 +74,7 @@ export default async function HomePage() {
             <div className="rounded-2xl border border-brand-200 bg-white p-6 card-shadow sm:p-8">
               <EnquiryForms
                 defaultTab="employer"
-                emailDeliveryAvailable={isCvUploadAvailable()}
+                emailDeliveryAvailable={isEnquiryFormAvailable()}
                 previewOnly={isLocalFormPreview()}
                 employerDeliveryTest={isEmployerDeliveryTest()}
               />
