@@ -149,8 +149,16 @@ const plan = planDiscovery(
   ],
   {
     "/jobs/lift-service-manager-midlands": { status: 200, noindex: false, hasJobPosting: true },
+    "/insights/hgv-technician-salary-guide-2026": { status: 200, noindex: false, hasJobPosting: false },
   }
 );
+const temporaryRemoval = planDiscovery(
+  [{ path: "/jobs/synthetic-expiry-fixture", kind: "job", action: "deleted", version: "expired-2026-11-26" }],
+  { "/jobs/synthetic-expiry-fixture": { status: 503, noindex: true, hasJobPosting: false } }
+);
+if (temporaryRemoval.indexingApi.length !== 0 || temporaryRemoval.indexNow.urlList.length !== 0) {
+  throw new Error("A temporary server response was treated as a removed vacancy");
+}
 if (plan.sent !== false || plan.mode !== "disabled" || plan.indexingApi.length !== 1) {
   throw new Error("Discovery must stay disabled and deduped");
 }
@@ -214,8 +222,33 @@ for (const version of minimatchVersions) {
 }
 
 const gate = publishedInsights.find((article) => article.slug === "gate-engineer-salary-guide-2026");
-if (gate && !JSON.stringify(gate).includes("not the pay for vehicle gates")) {
-  throw new Error("The gate guide must not present the pedestrian-door figure as gate pay");
+if (gate && gate.sourceScope?.pedestrianDoorPayIsNotGateEngineerPay !== true) {
+  throw new Error("The gate guide must keep pedestrian-door pay separate from gate engineer pay");
+}
+for (const article of publishedInsights) {
+  if (!article.references?.length || !article.relatedLinks?.length) {
+    throw new Error(`${article.slug} needs a source link and a related page link`);
+  }
+}
+try {
+  createFutureVacancy({
+    id: "jld-invalid",
+    displayOrder: 1001,
+    slug: "synthetic-missing-date",
+    title: "Synthetic role",
+    sector: "Test",
+    location: "Test town",
+    summary: "Not published.",
+    overview: ["Not published."],
+    responsibilities: ["Not published."],
+    requirements: ["Not published."],
+    seoTitle: "Synthetic role",
+    metaDescription: "Not for publication.",
+    approvalNotes: ["Regression fixture."],
+  });
+  throw new Error("A new vacancy was created without a publication date");
+} catch (error) {
+  if (!(error instanceof Error) || !error.message.includes("confirmed publication date")) throw error;
 }
 if (closingOnForEarlyClose("2026-11-26") !== "2026-11-25") {
   throw new Error("Early closure did not move the deadline to the previous day");

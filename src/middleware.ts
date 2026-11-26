@@ -17,7 +17,7 @@ function normalizePath(pathname: string) {
 function withProductionHsts(response: NextResponse, request: NextRequest) {
   const host = request.headers.get("host")?.split(":")[0];
   if (host === "jldrecruit.co.uk" || host === "www.jldrecruit.co.uk") {
-    response.headers.set("Strict-Transport-Security", "max-age=31536000");
+    response.headers.set("Strict-Transport-Security", "max-age=63072000");
   }
   return response;
 }
@@ -38,5 +38,5 @@ export function middleware(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/((?!_next/static|_next/image|.*\\.(?:png|jpg|jpeg|gif|webp|svg|ico|txt|xml)$).*)"],
+  matcher: ["/((?!_next/static|_next/image|.*\\.(?:png|jpg|jpeg|gif|webp|svg|ico)$).*)"],
 };

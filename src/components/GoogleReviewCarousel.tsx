@@ -157,8 +157,6 @@ export function GoogleReviewCarousel({ reviews }: { reviews: GoogleReview[] }) {
     });
   }
 
-  const ordered = [...reviews].sort((a, b) => b.publishedAt.localeCompare(a.publishedAt));
-
   return (
     <div className="mt-10">
       <div className="mb-4 flex items-center justify-end gap-3">
@@ -184,8 +182,8 @@ export function GoogleReviewCarousel({ reviews }: { reviews: GoogleReview[] }) {
         tabIndex={0}
         className="flex snap-x snap-mandatory gap-6 overflow-x-auto scroll-smooth pb-1 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
       >
-        {ordered.map((review) => (
-          <ReviewCard key={`${review.authorName}-${review.publishedAt}-${review.rating}`} review={review} />
+        {reviews.map((review, index) => (
+          <ReviewCard key={`${review.authorName}-${review.publishedAt ?? "undated"}-${index}`} review={review} />
         ))}
       </div>
     </div>

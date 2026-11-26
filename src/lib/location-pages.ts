@@ -371,7 +371,19 @@ const localContext: Record<string, string> = {
   "gate-engineer-recruitment-colchester":
     "Colchester and the rest of Essex are covered as part of the national gate and door service, including employers who also work across East Anglia.",
   "vehicle-technician-recruitment-devon":
-    "Devon garages, dealerships and workshops use this page for vehicle technicians and MOT testers. An open Devon vacancy, including one based in a Devon town such as Barnstaple, is listed here.",
+    "Devon garages, dealerships and workshops use this page for vehicle technicians and MOT testers. An open Devon vacancy, including one based in a Devon town such as Barnstaple, is listed here. Plymouth, Exeter, Torquay and Barnstaple each have their own page because the commute and the workshop are not the same.",
+  "vehicle-technician-recruitment-plymouth":
+    "Plymouth is a city workshop market, with garages and dealerships serving the city and the Tamar side of Devon. A vacancy based in Exeter, Torquay or Barnstaple is a different workplace and is not described here as a Plymouth job.",
+  "vehicle-technician-recruitment-exeter":
+    "Exeter is the county city. Employers here are hiring for Exeter and the roads into mid and east Devon, which is a different journey from Plymouth in the west or from the north Devon coast.",
+  "vehicle-technician-recruitment-torquay":
+    "Torquay sits in Torbay on the south Devon coast. Use this page for a Torbay workshop. A Barnstaple vacancy is north Devon and is listed separately when it is open.",
+  "vehicle-technician-recruitment-barnstaple":
+    "Barnstaple is the main north Devon town. A current vehicle technician vacancy based in Barnstaple belongs on this page. Roles based in Plymouth, Exeter or Torquay are nearby Devon vacancies, not Barnstaple jobs.",
+  "fire-security-recruitment-devon":
+    "This Devon page is for fire, intruder, CCTV and access-control employers whose work is based in Devon. Dorset is a separate county and has its own page.",
+  "fire-security-recruitment-dorset":
+    "Dorset fire and security employers brief work based in Dorset here. Devon is the neighbouring county and is not treated as the same search.",
 };
 
 for (const page of locationPages) {

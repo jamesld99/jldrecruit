@@ -66,6 +66,7 @@ export function RecruitmentSolutions({
     <>
       {showIntro && (
         <SectionHeading
+          id="recruitment-solutions"
           eyebrow="Recruitment Solutions"
           title={introTitle}
           description={introDescription}

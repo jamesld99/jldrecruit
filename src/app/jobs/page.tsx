@@ -58,6 +58,7 @@ export default async function JobsPage() {
 
       <section className="pb-20 pt-8 lg:pb-28 lg:pt-10">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+          <h2 className="mb-6 text-2xl font-bold text-navy-900">Open roles</h2>
           <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
             {jobs.map((job) => (
               <JobCard key={job.slug} job={job} />

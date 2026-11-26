@@ -5,6 +5,8 @@ import type { NextConfig } from "next";
 // script-src-attr blocks inline event handlers. object-src blocks plugins.
 const nextConfig: NextConfig = {
   reactStrictMode: true,
+  poweredByHeader: false,
+  htmlLimitedBots: /.*/,
   async headers() {
     return [
       {

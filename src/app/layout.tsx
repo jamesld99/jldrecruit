@@ -4,11 +4,7 @@ import type { Metadata } from "next";
 import { Header } from "@/components/Header";
 import { Footer } from "@/components/Footer";
 import { SchemaScript } from "@/components/SchemaScript";
-import {
-  getLocalBusinessSchema,
-  getOrganizationSchema,
-  getProfessionalServiceSchema,
-} from "@/lib/schema";
+import { getOrganizationSchema, getWebSiteSchema } from "@/lib/schema";
 import { createMetadata } from "@/lib/metadata";
 import { siteConfig, seoKeywords } from "@/lib/constants";
 import "./globals.css";
@@ -37,8 +33,7 @@ export default function RootLayout({
         <SchemaScript
           data={[
             getOrganizationSchema(),
-            getProfessionalServiceSchema(),
-            getLocalBusinessSchema(),
+            getWebSiteSchema(),
           ]}
         />
         <Header />

@@ -90,6 +90,13 @@ export default function UkCoveragePage() {
               United Kingdom through proactive sourcing, headhunting and personal
               recruitment support with direct access to James.
             </p>
+            <p className="mt-4 leading-relaxed text-navy-600">
+              Wales and Northern Ireland are part of that UK service. Cardiff,
+              Swansea and Belfast do not have separate location pages because
+              there is not a separate local vacancy set to publish. An employer
+              in Wales or Northern Ireland uses the national recruitment page for
+              the trade, and any open vacancy keeps the place named on the advert.
+            </p>
           </div>
         </div>
       </section>

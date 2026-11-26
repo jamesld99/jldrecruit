@@ -18,7 +18,7 @@ export type LiveJobCheck = {
 export type DiscoveryPlan = {
   mode: "disabled";
   indexNow: { host: "www.jldrecruit.co.uk"; urlList: string[] };
-  indexingApi: { url: string; type: "URL_UPDATED" | "URL_DELETED" }[];
+  indexingApi: { url: string; type: "URL_UPDATED" | "URL_DELETED"; version: string }[];
   ignored: { path: string; reason: string }[];
   sent: false;
 };
@@ -46,13 +46,19 @@ export function indexingOperation(record: DiscoveryRecord, live?: LiveJobCheck) 
   if (record.action === "updated" && live.status === 200 && live.hasJobPosting && !live.noindex) {
     return "URL_UPDATED" as const;
   }
+  if (live.status === 503) return null;
   if (
     record.action === "deleted" &&
-    (live.status === 404 || live.status === 410 || (live.noindex && !live.hasJobPosting))
+    (live.status === 404 || live.status === 410 || (live.status === 200 && live.noindex && !live.hasJobPosting))
   ) {
     return "URL_DELETED" as const;
   }
   return null;
+}
+
+function responseCanBeNotified(live?: LiveJobCheck) {
+  if (!live || live.status === 503) return false;
+  return live.status === 200 || live.status === 404 || live.status === 410;
 }
 
 export function shouldRetryDiscoveryStatus(status: number) {
@@ -72,8 +78,13 @@ export function planDiscovery(
   const indexingApi: DiscoveryPlan["indexingApi"] = [];
 
   for (const record of dedupeDiscoveryRecords(records)) {
+    const live = liveJobs[record.path];
+    if (!responseCanBeNotified(live)) {
+      ignored.push({ path: record.path, reason: "The public response was not verified." });
+      continue;
+    }
     indexNowUrls.push(canonicalUrl(record.path));
-    const operation = indexingOperation(record, liveJobs[record.path]);
+    const operation = indexingOperation(record, live);
     if (record.kind === "job" && !operation) {
       ignored.push({
         path: record.path,
@@ -81,7 +92,7 @@ export function planDiscovery(
       });
     }
     if (operation) {
-      indexingApi.push({ url: canonicalUrl(record.path), type: operation });
+      indexingApi.push({ url: canonicalUrl(record.path), type: operation, version: record.version });
     }
   }
 
@@ -101,6 +112,7 @@ export type DiscoverySendRequest = {
   service: "indexnow" | "google-indexing";
   endpoint: typeof INDEXNOW_ENDPOINT | typeof INDEXING_ENDPOINT;
   body: Record<string, unknown>;
+  version: string;
 };
 
 export type DiscoveryTransport = (request: DiscoverySendRequest) => Promise<{ status: number }>;
@@ -170,6 +182,7 @@ export async function dispatchDiscovery(
       service: "indexnow",
       endpoint: INDEXNOW_ENDPOINT,
       body: indexNowBody(plan, options.indexNowKey),
+      version: plan.indexingApi.map((item) => item.version).join("|") || plan.indexNow.urlList.join("|"),
     });
   }
   for (const operation of plan.indexingApi) {
@@ -177,6 +190,7 @@ export async function dispatchDiscovery(
       service: "google-indexing",
       endpoint: INDEXING_ENDPOINT,
       body: indexingApiBody(operation),
+      version: operation.version,
     });
   }
 
@@ -186,20 +200,28 @@ export async function dispatchDiscovery(
   let attempted = 0;
 
   for (const request of requests) {
-    const key = `${request.service}|${JSON.stringify(request.body)}`;
+    const version = request.version;
+    const url = typeof request.body.url === "string"
+      ? request.body.url
+      : Array.isArray(request.body.urlList)
+        ? request.body.urlList.join(",")
+        : "";
+    const type = typeof request.body.type === "string" ? request.body.type : request.service;
+    const key = `${request.service}|${url}|${type}|${version}`;
     if (completedDiscoveryKeys.has(key)) continue;
     let status = 0;
     for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
       attempted += 1;
-      status = (await transport(request)).status;
+      try {
+        status = (await transport(request)).status;
+      } catch {
+        status = 599;
+      }
       if (!shouldRetryDiscoveryStatus(status) || attempt === maxAttempts - 1) break;
       await sleep(retryDelayMs(attempt));
     }
     results.push({ service: request.service, status });
-    if (status < 200 || status >= 300) {
-      return { sent: false as const, attempted, results };
-    }
-    completedDiscoveryKeys.add(key);
+    if (status >= 200 && status < 300) completedDiscoveryKeys.add(key);
   }
 
   return { sent: results.length > 0 && results.every((result) => result.status >= 200 && result.status < 300), attempted, results };

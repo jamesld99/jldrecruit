@@ -17,6 +17,7 @@ export function LinkedInUpdates({ jobs, limit = 3 }: LinkedInUpdatesProps) {
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         <div className="flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-end">
           <SectionHeading
+            id="linkedin-updates"
             eyebrow="Current vacancies"
             title="Active jobs"
             description="Current vacancies appear here when a role is approved for the website. Follow JLD Recruit on LinkedIn for company updates."

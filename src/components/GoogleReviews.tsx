@@ -69,6 +69,7 @@ export function GoogleReviewsLinkCard({ mapsUrl, writeReviewUrl }: GoogleReviews
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         <div className="mx-auto max-w-3xl text-center">
           <SectionHeading
+            id="google-reviews"
             eyebrow="Client Feedback"
             title="Find us on Google"
             description="Google reviews from people who have used JLD Recruit are linked below. Anyone can leave their own feedback there."
@@ -104,6 +105,7 @@ export function GoogleReviews({ data, fixture = false }: GoogleReviewsProps) {
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         <div className="flex flex-col items-start justify-between gap-6 lg:flex-row lg:items-end">
           <SectionHeading
+            id="google-reviews"
             eyebrow="Client Feedback"
             title="Google Reviews"
             description={
@@ -129,6 +131,9 @@ export function GoogleReviews({ data, fixture = false }: GoogleReviewsProps) {
           </div>
         </div>
 
+        <p className="mt-6 max-w-3xl text-sm leading-relaxed text-navy-700">
+          Reviews are shown in the order supplied by Google. A review date is shown only when Google provides one.
+        </p>
         <GoogleReviewCarousel reviews={data.reviews} />
 
         <div className="mt-10 flex flex-col items-center justify-center gap-4 sm:flex-row">

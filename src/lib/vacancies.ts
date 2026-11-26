@@ -291,6 +291,12 @@ function openVacancy(
 export function createFutureVacancy(
   vacancy: Parameters<typeof openVacancy>[0]
 ) {
+  if (!vacancy.publishedOn || !/^\d{4}-\d{2}-\d{2}$/.test(vacancy.publishedOn)) {
+    throw new Error("A new vacancy needs a confirmed publication date.");
+  }
+  if (vacancy.publishedOn === NEW_VACANCIES_FIRST_PUBLISHED_ON) {
+    throw new Error("A new vacancy cannot use the 12 November 2026 migration date.");
+  }
   return openVacancy({ ...vacancy, useStandardClosingWindow: true });
 }
 
@@ -508,6 +514,7 @@ export const vacancies: Vacancy[] = [
     title: "Air Conditioning Service Engineer",
     sector: "Air Conditioning",
     location: "Cambridge and surrounding area",
+    region: "Cambridgeshire",
     salary: "£40,000 to £50,000",
     workingHours: "Monday to Friday, 8am to 4:30pm; no current on-call rota",
     summary:
@@ -545,6 +552,7 @@ export const vacancies: Vacancy[] = [
     title: "HGV Mechanic / Technician",
     sector: "Automotive & HGV",
     location: "Tipton",
+    region: "West Midlands",
     salary: "£40,000 to £50,000",
     workingHours: "Monday to Friday, 9am to 6pm; occasional compulsory Saturdays",
     summary: "HGV Mechanic / Technician maintaining, diagnosing and repairing heavy goods vehicles in Tipton.",
@@ -576,6 +584,7 @@ export const vacancies: Vacancy[] = [
     title: "HGV Technician",
     sector: "Automotive & HGV",
     location: "Preston",
+    region: "Lancashire",
     salary: "Approximately £24.60 per hour, depending on experience",
     payFrequency: "hour",
     workingHours: "Four-on, four-off rota. Night work is a separate vacancy and is not part of this rota.",
@@ -647,6 +656,7 @@ export const vacancies: Vacancy[] = [
     title: "Security Systems Engineer",
     sector: "Fire & Security",
     location: "Castleford",
+    region: "West Yorkshire",
     salary: "From £36,000",
     summary: "Security Systems Engineer working on security system installations and maintenance in Castleford.",
     overview: [
@@ -680,6 +690,7 @@ export const vacancies: Vacancy[] = [
     title: "Automated Gate & Barrier Engineer",
     sector: "Gates & Automation",
     location: "Castleford",
+    region: "West Yorkshire",
     salary: "From £40,000",
     summary:
       "Automated Gate & Barrier Engineer installing and maintaining automated gates and barrier systems in Castleford.",
@@ -813,6 +824,7 @@ export const vacancies: Vacancy[] = [
     title: "Classic Vehicle Technician",
     sector: "Automotive",
     location: "Southampton area",
+    region: "Hampshire",
     salary: "£41,440",
     workingHours: "Monday to Friday, 6am to 2:30pm; occasional Saturdays",
     summary: "Classic Vehicle Technician maintaining and repairing classic Volkswagen vehicles in the Southampton area.",
@@ -870,6 +882,7 @@ export const vacancies: Vacancy[] = [
     title: "Lettings Manager",
     sector: "Property",
     location: "Ascot",
+    region: "Berkshire",
     salary: "£40,000 to £50,000 basic salary",
     workingHours: "Monday to Friday; no Saturdays",
     summary: "Lettings Manager managing lettings activity and supporting a local property portfolio in Ascot.",
@@ -900,6 +913,7 @@ export const vacancies: Vacancy[] = [
     title: "Vehicle Technician",
     sector: "Automotive",
     location: "Poulton-le-Fylde",
+    region: "Lancashire",
     salary: "£34,000 to £40,000",
     workingHours: "9am to 5pm; alternate Saturdays",
     summary: "Vehicle Technician carrying out workshop maintenance and repairs in Poulton-le-Fylde.",
@@ -962,6 +976,7 @@ export const vacancies: Vacancy[] = [
     title: "Fire & Security Engineer",
     sector: "Fire & Security",
     location: "Manchester and surrounding areas",
+    region: "Greater Manchester",
     salary: "£40,000 to £50,000",
     workingHours: "Monday to Friday, 8am to 5pm",
     summary:
@@ -995,6 +1010,7 @@ export const vacancies: Vacancy[] = [
     title: "Fire & Security Engineer",
     sector: "Fire & Security",
     location: "Liverpool",
+    region: "Merseyside",
     salary: "£28,000 to £36,000",
     workingHours: "Monday to Friday, 8am to 5pm; on-call rota with standby payment",
     summary: "Fire & Security Engineer maintaining and fault-finding fire and security systems in Liverpool.",
@@ -1029,6 +1045,7 @@ export const vacancies: Vacancy[] = [
     title: "Vehicle Technician",
     sector: "Automotive",
     location: "Ilkeston",
+    region: "Derbyshire",
     salary: "£32,000 to £38,000",
     workingHours: "Monday to Friday, 8am to 5pm; occasional Saturdays",
     summary: "Vehicle Technician servicing, diagnosing and repairing vehicles in Ilkeston.",
@@ -1056,6 +1073,7 @@ export const vacancies: Vacancy[] = [
     title: "Property Manager",
     sector: "Property",
     location: "Barnstaple",
+    region: "Devon",
     salary: "£30,000 to £36,000",
     workingHours: "Monday to Friday",
     summary:

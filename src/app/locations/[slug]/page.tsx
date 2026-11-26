@@ -7,7 +7,7 @@ import {
 } from "@/components/SeoLandingPage";
 import { getJobs } from "@/lib/jobs";
 import { jobsForLocationPage } from "@/lib/location-jobs";
-import { getLocationPage } from "@/lib/location-pages";
+import { getLocationPage, locationPages } from "@/lib/location-pages";
 
 export const dynamic = "force-dynamic";
 
@@ -47,7 +47,22 @@ export default async function LocationPage({ params }: Props) {
 
   if (!page) notFound();
 
-  const matches = jobsForLocationPage(page, await getJobs()).slice(0, 6);
+  const matches = jobsForLocationPage(page, await getJobs());
+  const place = page.location.toLowerCase();
+  const based = matches.filter((job) => job.location.toLowerCase().includes(place));
+  const nearby = matches.filter((job) => !based.includes(job));
+  const vacancyLink = (job: (typeof matches)[number]) => ({
+    title: job.title,
+    href: `/jobs/${job.slug}`,
+    meta: [job.location, job.salary].filter(Boolean).join(" · "),
+  });
+  const siblingLinks = locationPages
+    .filter((other) => other.role === page.role && other.slug !== page.slug && other.region === page.region)
+    .slice(0, 3)
+    .map((other) => ({
+      label: `${other.role} recruitment in ${other.location}`,
+      href: `/locations/${other.slug}`,
+    }));
   const content: SeoLandingContent = {
     slug: page.slug,
     metaTitle: page.metaTitle,
@@ -59,14 +74,11 @@ export default async function LocationPage({ params }: Props) {
     overview: page.overview,
     roles: page.roles,
     faqs: page.faqs,
-    relatedLinks: page.relatedLinks,
+    relatedLinks: [...page.relatedLinks, ...siblingLinks],
     pagePath: `/locations/${page.slug}`,
     breadcrumbParent: { name: "UK Coverage", url: "/uk-coverage" },
-    currentVacancies: matches.map((job) => ({
-      title: job.title,
-      href: `/jobs/${job.slug}`,
-      meta: [job.location, job.salary].filter(Boolean).join(" · "),
-    })),
+    currentVacancies: based.slice(0, 6).map(vacancyLink),
+    nearbyVacancies: nearby.slice(0, 6).map(vacancyLink),
   };
 
   return <SeoLandingPage content={content} />;

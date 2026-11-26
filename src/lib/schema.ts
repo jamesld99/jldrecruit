@@ -84,6 +84,7 @@ export function getOrganizationSchema() {
   return {
     "@context": "https://schema.org",
     "@type": "Organization",
+    "@id": `${siteConfig.url}/#organization`,
     name: siteConfig.legalName,
     alternateName: "JLD Recruit",
     url: siteConfig.url,
@@ -114,6 +115,32 @@ export function getOrganizationSchema() {
       { "@type": "AdministrativeArea", name: "Wales" },
       { "@type": "AdministrativeArea", name: "Northern Ireland" },
     ],
+    makesOffer: [
+      "Lift engineer recruitment",
+      "Fire and security recruitment",
+      "Gate and door recruitment",
+      "Refrigeration and HVAC recruitment",
+      "Vehicle technician recruitment",
+      "HGV technician recruitment",
+    ].map((name) => ({
+      "@type": "Service",
+      name,
+      serviceType: "Permanent recruitment",
+      areaServed: "United Kingdom",
+      provider: { "@id": `${siteConfig.url}/#organization` },
+    })),
+  };
+}
+
+export function getWebSiteSchema() {
+  return {
+    "@context": "https://schema.org",
+    "@type": "WebSite",
+    "@id": `${siteConfig.url}/#website`,
+    name: siteConfig.legalName,
+    alternateName: siteConfig.shortName,
+    url: siteConfig.url,
+    publisher: { "@id": `${siteConfig.url}/#organization` },
   };
 }
 
@@ -231,15 +258,8 @@ export function getWebPageSchema(
     name: title,
     description,
     url: `${siteConfig.url}${url}`,
-    isPartOf: {
-      "@type": "WebSite",
-      name: siteConfig.legalName,
-      url: siteConfig.url,
-    },
-    about: {
-      "@type": "ProfessionalService",
-      name: siteConfig.legalName,
-    },
+    isPartOf: { "@id": `${siteConfig.url}/#website` },
+    about: { "@id": `${siteConfig.url}/#organization` },
   };
 }
 

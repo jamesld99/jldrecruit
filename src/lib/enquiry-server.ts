@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { Resend } from "resend";
 import { CURRENT_LOCATION_ERROR, currentLocationIsValid, isRelevantExperience } from "@/lib/candidate-questions";
 import { siteConfig } from "@/lib/constants";
+import { isEnquiryMockTransport } from "@/lib/enquiry";
 import { MAX_CV_BYTES, MAX_REQUEST_BYTES } from "@/lib/enquiry-limits";
 
 const ALLOWED_CV_EXTENSIONS = [".pdf", ".doc", ".docx"] as const;
@@ -74,7 +75,29 @@ const PHONE_PATTERN = /^[0-9+().\-\s]{8,40}$/;
 const EXPLICIT_ANSWERS = new Set(["not applicable", "to be confirmed"]);
 const RATE_WINDOW_MS = 15 * 60 * 1000;
 const RATE_LIMIT = 8;
+const MAX_RATE_KEYS = 500;
 const recentSubmissions = new Map<string, number[]>();
+
+function clientAddress(request: Request) {
+  const platform = request.headers.get("x-vercel-forwarded-for")?.split(",")[0]?.trim();
+  if (platform) return platform.slice(0, 80);
+  if (process.env.VERCEL) return "unknown";
+  return "local";
+}
+
+function rememberSubmission(address: string, now: number) {
+  const recent = (recentSubmissions.get(address) || []).filter((time) => now - time < RATE_WINDOW_MS);
+  if (recent.length >= RATE_LIMIT) return false;
+  recent.push(now);
+  recentSubmissions.delete(address);
+  recentSubmissions.set(address, recent);
+  while (recentSubmissions.size > MAX_RATE_KEYS) {
+    const oldest = recentSubmissions.keys().next().value;
+    if (!oldest) break;
+    recentSubmissions.delete(oldest);
+  }
+  return true;
+}
 
 function extractEmailAddress(value: string) {
   const angleMatch = value.match(/<([^<>@\s]+@[^<>@\s]+)>/);
@@ -181,14 +204,9 @@ export function guardEnquiryRequest(request: Request): NextResponse | null {
     return enquiryResponse(request, failure("rejected"));
   }
 
-  const address = (request.headers.get("x-forwarded-for") || "unknown").split(",")[0].trim();
-  const now = Date.now();
-  const recent = (recentSubmissions.get(address) || []).filter((time) => now - time < RATE_WINDOW_MS);
-  if (recent.length >= RATE_LIMIT) {
+  if (!rememberSubmission(clientAddress(request), Date.now())) {
     return enquiryResponse(request, failure("rate"));
   }
-  recent.push(now);
-  recentSubmissions.set(address, recent);
 
   return null;
 }
@@ -291,13 +309,20 @@ function extensionFor(filename: string): AllowedCvExtension | null {
   return ALLOWED_CV_EXTENSIONS.find((extension) => lower.endsWith(extension)) ?? null;
 }
 
+function containsText(bytes: Uint8Array, value: string) {
+  const sample = Buffer.from(bytes).toString("latin1");
+  return sample.includes(value);
+}
+
 function signatureMatches(bytes: Uint8Array, extension: AllowedCvExtension) {
   if (extension === ".pdf") {
-    return bytes[0] === 0x25 && bytes[1] === 0x50 && bytes[2] === 0x44 && bytes[3] === 0x46;
+    const head = Buffer.from(bytes.subarray(0, Math.min(bytes.length, 1024))).toString("latin1");
+    return head.includes("%PDF-");
   }
 
   if (extension === ".docx") {
-    return bytes[0] === 0x50 && bytes[1] === 0x4b;
+    const zip = bytes[0] === 0x50 && bytes[1] === 0x4b && (bytes[2] === 0x03 || bytes[2] === 0x05 || bytes[2] === 0x07);
+    return zip && containsText(bytes, "word/document.xml");
   }
 
   return bytes[0] === 0xd0 && bytes[1] === 0xcf && bytes[2] === 0x11 && bytes[3] === 0xe0;
@@ -369,22 +394,32 @@ export function emailDocument(title: string, intro: string, rows: Array<[string,
   return { text, html };
 }
 
-export async function sendEnquiryEmail(input: {
-  subject: string;
-  replyTo: string;
-  text: string;
-  html: string;
-  attachments?: Array<{ filename: string; content: string; contentType: string }>;
-}) {
-  if (process.env.ENQUIRY_TRANSPORT === "mock") {
+export async function sendEnquiryEmail(
+  input: {
+    subject: string;
+    replyTo: string;
+    text: string;
+    html: string;
+    attachments?: Array<{ filename: string; content: string; contentType: string }>;
+  },
+  send?: (message: {
+    from: string;
+    to: string[];
+    replyTo: string;
+    subject: string;
+    text: string;
+    html: string;
+    attachments?: Array<{ filename: string; content: string; contentType: string }>;
+  }) => Promise<{ error?: unknown }>
+) {
+  if (isEnquiryMockTransport()) {
     return { ok: true as const };
   }
 
   const apiKey = process.env.RESEND_API_KEY?.trim();
   if (!apiKey) return { error: enquiryProblems.unavailable.error };
 
-  const resend = new Resend(apiKey);
-  const { error } = await resend.emails.send({
+  const message = {
     from: getEnquiryFromEmail(),
     to: [getEnquiryToEmail()],
     replyTo: input.replyTo,
@@ -392,7 +427,10 @@ export async function sendEnquiryEmail(input: {
     text: input.text,
     html: input.html,
     attachments: input.attachments,
-  });
+  };
+  const { error } = send
+    ? await send(message)
+    : await new Resend(apiKey).emails.send(message);
 
   if (error) {
     console.error("Enquiry email was not accepted by the sending service.");

@@ -5,7 +5,7 @@ import { FAQ } from "@/components/FAQ";
 import { SchemaScript } from "@/components/SchemaScript";
 import { ukWideRecruitmentSeo } from "@/lib/constants";
 import { createMetadata } from "@/lib/metadata";
-import { getBreadcrumbSchema, getFaqSchema, getWebPageSchema } from "@/lib/schema";
+import { getBreadcrumbSchema, getWebPageSchema } from "@/lib/schema";
 
 export type SeoLandingContent = {
   slug: string;
@@ -24,6 +24,7 @@ export type SeoLandingContent = {
   pagePath: string;
   absoluteTitle?: boolean;
   currentVacancies?: { title: string; href: string; meta: string }[];
+  nearbyVacancies?: { title: string; href: string; meta: string }[];
 };
 
 export function createSeoMetadata(content: SeoLandingContent) {
@@ -52,7 +53,6 @@ export function SeoLandingPage({ content }: { content: SeoLandingContent }) {
             breadcrumbParent,
             { name: content.heroTitle, url: content.pagePath },
           ]),
-          getFaqSchema(content.faqs),
         ]}
       />
 
@@ -134,7 +134,7 @@ export function SeoLandingPage({ content }: { content: SeoLandingContent }) {
       {content.currentVacancies && content.currentVacancies.length > 0 ? (
         <section className="pb-4">
           <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-            <h2 className="text-lg font-bold text-navy-900">Current vacancies</h2>
+            <h2 className="text-lg font-bold text-navy-900">Vacancies based in this area</h2>
             <ul className="mt-4 space-y-3">
               {content.currentVacancies.map((vacancy) => (
                 <li key={vacancy.href}>
@@ -142,6 +142,27 @@ export function SeoLandingPage({ content }: { content: SeoLandingContent }) {
                     {vacancy.title}
                   </Link>
                   <p className="text-sm text-navy-600">{vacancy.meta}</p>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </section>
+      ) : null}
+
+      {content.nearbyVacancies && content.nearbyVacancies.length > 0 ? (
+        <section className="pb-4">
+          <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+            <h2 className="text-lg font-bold text-navy-900">Vacancies nearby, based in another town</h2>
+            <p className="mt-2 max-w-3xl text-sm leading-relaxed text-navy-700">
+              These roles are open in the wider area. The workplace is the town named on the vacancy, not necessarily the place in this page title.
+            </p>
+            <ul className="mt-4 space-y-3">
+              {content.nearbyVacancies.map((vacancy) => (
+                <li key={vacancy.href}>
+                  <Link href={vacancy.href} className="font-medium text-brand-700 hover:text-brand-500">
+                    {vacancy.title}
+                  </Link>
+                  <p className="text-sm text-navy-700">{vacancy.meta}</p>
                 </li>
               ))}
             </ul>

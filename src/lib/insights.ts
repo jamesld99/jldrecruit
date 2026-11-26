@@ -10,6 +10,9 @@ export type InsightArticle = {
   category: "Salary Guide" | "Recruitment Insight";
   planned: boolean;
   sections?: InsightSection[];
+  references?: { label: string; href: string }[];
+  relatedLinks?: { label: string; href: string }[];
+  sourceScope?: { pedestrianDoorPayIsNotGateEngineerPay?: boolean };
 };
 
 const liftEngineerSalaryGuide: InsightSection[] = [
@@ -62,7 +65,7 @@ const vehicleTechnicianSalaryGuide: InsightSection[] = [
   {
     heading: "Typical vehicle technician salaries in the UK (2026)",
     body:
-      "The National Careers Service profile for a motor mechanic, which uses light vehicle technician as an alternative title, shows £22,000 a year for a starter and £42,000 a year for an experienced worker. That figure was checked on 26 November 2026. Careers Wales shows a separate vehicle technician guide of £24,000 starting to £34,000 experienced. Neither figure is an MOT tester average, a prestige workshop average, or a bonus.\n\nCurrent JLD Recruit adverts are higher or wider than the starter figure. Bournemouth is £32,000 to £40,000. Ilkeston is £32,000 to £38,000. Poulton-le-Fylde is £34,000 to £40,000. The Barnstaple and Torquay MOT adverts are £30,000 to £50,000. Southampton is advertised at £41,440. The filled Macclesfield advert, which is no longer open, was published at £32,000 to £44,000. That is the advertised range, not confirmation of a placement or a final salary. Productivity bonuses and overtime are separate from these basic figures.",
+      "The National Careers Service profile for a motor mechanic, which uses light vehicle technician as an alternative title, shows £22,000 a year for a starter and £42,000 a year for an experienced worker. That figure was checked on 26 November 2026. A separate Careers Wales figure is not quoted here because it has not been rechecked against the current Careers Wales page. The National Careers Service figure is not an MOT tester average, a prestige workshop average, or a bonus.\n\nCurrent JLD Recruit adverts are higher or wider than the starter figure. Bournemouth is £32,000 to £40,000. Ilkeston is £32,000 to £38,000. Poulton-le-Fylde is £34,000 to £40,000. The Barnstaple and Torquay MOT adverts are £30,000 to £50,000. Southampton is advertised at £41,440. The filled Macclesfield advert, which is no longer open, was published at £32,000 to £44,000. That is the advertised range, not confirmation of a placement or a final salary. Productivity bonuses and overtime are separate from these basic figures.",
   },
   {
     heading: "MOT testers, diagnostics and workshop seniority",
@@ -81,7 +84,7 @@ const vehicleTechnicianSalaryGuide: InsightSection[] = [
   },
 ];
 
-export const insightArticles: InsightArticle[] = [
+const insightArticleRecords: InsightArticle[] = [
   {
     slug: "lift-engineer-salary-guide-2026",
     title: "Lift Engineer Salary Guide 2026",
@@ -111,7 +114,7 @@ export const insightArticles: InsightArticle[] = [
       {
         heading: "The published UK ranges are not one job",
         body:
-          "The National Careers Service profile for a refrigeration and air-conditioning installer, which also uses air-conditioning engineer and HVAC engineer as alternative titles, shows £25,000 a year for a starter and £45,000 a year for an experienced worker. That figure was checked on 26 November 2026. It covers fitting, servicing and repair of cooling systems in buildings, storage and transport.\n\nCareers Wales publishes a separate refrigeration engineer guide of £28,000 starting to £37,000 experienced. That is Wales guidance for a full-time week, not an England average and not a London rate. Commercial refrigeration service, air conditioning service and wider HVAC work still need to be recruited as the job they actually are.",
+          "The National Careers Service profile for a refrigeration and air-conditioning installer, which also uses air-conditioning engineer and HVAC engineer as alternative titles, shows £25,000 a year for a starter and £45,000 a year for an experienced worker. That figure was checked on 26 November 2026. It covers fitting, servicing and repair of cooling systems in buildings, storage and transport.\n\nA separate Welsh salary range is not quoted here because it has not been rechecked against the current Careers Wales page. Commercial refrigeration service, air conditioning service and wider HVAC work still need to be recruited as the job they actually are.",
       },
       {
         heading: "Qualifications, travel and call-out",
@@ -260,6 +263,83 @@ export const insightArticles: InsightArticle[] = [
     ],
   },
 ];
+
+const insightSupport: Record<string, Pick<InsightArticle, "references" | "relatedLinks" | "sourceScope">> = {
+  "lift-engineer-salary-guide-2026": {
+    references: [{ label: "National Careers Service: Lift engineer", href: "https://nationalcareers.service.gov.uk/job-profiles/lift-engineer" }],
+    relatedLinks: [
+      { label: "Lift engineer recruitment", href: "/recruitment/lift-engineer-recruitment" },
+      { label: "Current jobs", href: "/jobs" },
+    ],
+  },
+  "fire-security-engineer-salary-guide-2026": {
+    references: [
+      { label: "National Careers Service: Security systems installer", href: "https://nationalcareers.service.gov.uk/job-profiles/security-systems-installer" },
+      { label: "National Careers Service: Fire safety engineer", href: "https://nationalcareers.service.gov.uk/job-profiles/fire-safety-engineer" },
+    ],
+    relatedLinks: [
+      { label: "Fire and security recruitment", href: "/recruitment/fire-security-recruitment" },
+      { label: "Current jobs", href: "/jobs" },
+    ],
+  },
+  "vehicle-technician-salary-guide-2026": {
+    references: [{ label: "National Careers Service: Motor mechanic", href: "https://nationalcareers.service.gov.uk/job-profiles/motor-mechanic" }],
+    relatedLinks: [
+      { label: "Vehicle technician recruitment", href: "/recruitment/vehicle-technician-recruitment" },
+      { label: "Automotive recruitment", href: "/recruitment/automotive-recruitment" },
+      { label: "Current jobs", href: "/jobs" },
+    ],
+  },
+  "refrigeration-engineer-salary-guide-2026": {
+    references: [{ label: "National Careers Service: Refrigeration and air conditioning installer", href: "https://nationalcareers.service.gov.uk/job-profiles/refrigeration-air-conditioning-installer" }],
+    relatedLinks: [
+      { label: "Refrigeration recruitment", href: "/recruitment/refrigeration-recruitment" },
+      { label: "Current jobs", href: "/jobs" },
+    ],
+  },
+  "gate-engineer-salary-guide-2026": {
+    sourceScope: { pedestrianDoorPayIsNotGateEngineerPay: true },
+    references: [{ label: "National Careers Service: Lift engineer is not used as gate pay", href: "https://nationalcareers.service.gov.uk/job-profiles/lift-engineer" }],
+    relatedLinks: [
+      { label: "Gate and door recruitment", href: "/recruitment/gate-door-recruitment" },
+      { label: "Current jobs", href: "/jobs" },
+    ],
+  },
+  "hgv-technician-salary-guide-2026": {
+    references: [{ label: "National Careers Service: Large goods vehicle mechanic", href: "https://nationalcareers.service.gov.uk/job-profiles/large-goods-vehicle-mechanic" }],
+    relatedLinks: [
+      { label: "HGV recruitment", href: "/recruitment/hgv-recruitment" },
+      { label: "HGV recruitment in Glasgow", href: "/locations/hgv-recruitment-glasgow" },
+      { label: "Current jobs", href: "/jobs" },
+    ],
+  },
+  "why-lift-engineers-are-difficult-to-recruit": {
+    references: [{ label: "National Careers Service: Lift engineer", href: "https://nationalcareers.service.gov.uk/job-profiles/lift-engineer" }],
+    relatedLinks: [
+      { label: "Lift engineer salary guide", href: "/insights/lift-engineer-salary-guide-2026" },
+      { label: "Lift engineer recruitment", href: "/recruitment/lift-engineer-recruitment" },
+    ],
+  },
+  "how-to-recruit-fire-security-engineers": {
+    references: [{ label: "National Careers Service: Security systems installer", href: "https://nationalcareers.service.gov.uk/job-profiles/security-systems-installer" }],
+    relatedLinks: [
+      { label: "Fire and security salary guide", href: "/insights/fire-security-engineer-salary-guide-2026" },
+      { label: "Fire and security recruitment", href: "/recruitment/fire-security-recruitment" },
+    ],
+  },
+  "why-refrigeration-engineers-are-in-short-supply": {
+    references: [{ label: "National Careers Service: Refrigeration and air conditioning installer", href: "https://nationalcareers.service.gov.uk/job-profiles/refrigeration-air-conditioning-installer" }],
+    relatedLinks: [
+      { label: "Refrigeration salary guide", href: "/insights/refrigeration-engineer-salary-guide-2026" },
+      { label: "Refrigeration recruitment", href: "/recruitment/refrigeration-recruitment" },
+    ],
+  },
+};
+
+export const insightArticles: InsightArticle[] = insightArticleRecords.map((article) => ({
+  ...article,
+  ...insightSupport[article.slug],
+}));
 
 export function getInsightArticle(slug: string) {
   return insightArticles.find((article) => article.slug === slug);

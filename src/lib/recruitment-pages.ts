@@ -157,7 +157,7 @@ export const recruitmentPages: SeoPageContent[] = [
       "JLD Recruit Ltd recruits HGV technicians and commercial vehicle mechanics for independent workshops, fleet maintenance teams and transport operators who need reliable, experienced technical staff.",
       "Our proactive sourcing approach reaches candidates who may not be actively searching — including employed technicians open to the right opportunity.",
       "We support permanent HGV recruitment UK-wide for workshops, fleet operators and transport businesses.",
-      "Light vehicle technician recruitment has its own page, because a garage MOT tester is a different search from an HGV workshop mechanic. Use this page for heavy goods and commercial vehicle workshops, fleets and mobile HGV work.",
+      "Light vehicle technician recruitment has its own page, because a garage MOT tester is a different search from an HGV workshop mechanic. Use this page for permanent HGV technician and fleet workshop recruitment. It is not a search for HGV drivers and it is not a temporary staffing service.",
       "Scotland and Glasgow are part of the same UK service. The Glasgow HGV page explains that local search without suggesting a Glasgow office.",
     ],
     whyChoose: sharedWhyChoose,

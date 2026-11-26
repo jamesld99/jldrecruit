@@ -1,4 +1,3 @@
-import { unstable_cache } from "next/cache";
 import { siteConfig } from "@/lib/constants";
 import { reviewFixtureEnabled } from "@/lib/enquiry";
 
@@ -9,7 +8,7 @@ export type GoogleReview = {
   rating: number;
   text: string;
   relativeTime: string;
-  publishedAt: string;
+  publishedAt?: string;
 };
 
 export type GoogleReviewsData = {
@@ -123,7 +122,7 @@ function parseReview(review: PlacesReview): GoogleReview | null {
     rating,
     text: text || "Rated this business on Google.",
     relativeTime: review.relativePublishTimeDescription ?? "",
-    publishedAt: review.publishTime?.slice(0, 10) ?? new Date().toISOString().slice(0, 10),
+    ...(review.publishTime ? { publishedAt: review.publishTime.slice(0, 10) } : {}),
   };
 }
 
@@ -141,14 +140,12 @@ async function fetchGoogleReviewsFromApi(): Promise<GoogleReviewsData | null> {
       "X-Goog-Api-Key": apiKey,
       "X-Goog-FieldMask": "displayName,rating,userRatingCount,googleMapsUri,reviews",
     },
-    next: { revalidate: 3600, tags: ["google-reviews"] },
+    signal: AbortSignal.timeout(8000),
+    cache: "no-store",
   });
 
   if (!response.ok) {
-    const errorBody = await response.text();
-    throw new Error(
-      `Google Places API returned ${response.status} for place ${placeId}: ${errorBody}`
-    );
+    throw new Error("Google Places API did not return reviews.");
   }
 
   const data = (await response.json()) as PlacesDetailsResponse;
@@ -178,24 +175,15 @@ async function fetchGoogleReviewsFromApi(): Promise<GoogleReviewsData | null> {
   };
 }
 
-const getCachedGoogleReviews = unstable_cache(
-  async () => fetchGoogleReviewsFromApi(),
-  ["google-place-reviews-v2"],
-  {
-    revalidate: 3600,
-    tags: ["google-reviews"],
-  }
-);
-
 export async function getGoogleReviews(): Promise<GoogleReviewsData | null> {
   if (!getApiKey()) {
     return null;
   }
 
   try {
-    return await getCachedGoogleReviews();
-  } catch (error) {
-    console.error("Google reviews sync failed:", error);
+    return await fetchGoogleReviewsFromApi();
+  } catch {
+    console.error("Google reviews sync failed.");
     return null;
   }
 }
@@ -225,5 +213,3 @@ export async function getGoogleReviewsDisplay(): Promise<GoogleReviewsDisplay | 
 
   return null;
 }
-
-export const googleReviewsRevalidateSeconds = 3600;

@@ -6,6 +6,7 @@ export function WhyChooseSection() {
     <section className="gradient-section py-20 lg:py-28" aria-labelledby="why-choose-jld">
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         <SectionHeading
+          id="why-choose-jld"
           eyebrow="Why Choose Us"
           title="Why Choose JLD Recruit?"
           description="Personal, specialist recruitment for engineering and automotive businesses across the United Kingdom."

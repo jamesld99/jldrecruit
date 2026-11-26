@@ -4,6 +4,7 @@ interface SectionHeadingProps {
   description?: string;
   align?: "left" | "center";
   as?: "h1" | "h2" | "h3";
+  id?: string;
 }
 
 export function SectionHeading({
@@ -12,6 +13,7 @@ export function SectionHeading({
   description,
   align = "center",
   as = "h2",
+  id,
 }: SectionHeadingProps) {
   const HeadingTag = as;
   const alignClass = align === "center" ? "text-center mx-auto" : "text-left";
@@ -23,7 +25,7 @@ export function SectionHeading({
           {eyebrow}
         </p>
       )}
-      <HeadingTag className="text-3xl font-bold tracking-tight text-navy-900 sm:text-4xl lg:text-[2.75rem] lg:leading-tight">
+      <HeadingTag id={id} className="text-3xl font-bold tracking-tight text-navy-900 sm:text-4xl lg:text-[2.75rem] lg:leading-tight">
         {title}
       </HeadingTag>
       {description && (

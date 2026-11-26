@@ -4,7 +4,6 @@ import {
   deliverDiscovery,
   discoveryRecordForExpiry,
   planDiscovery,
-  type LiveJobCheck,
 } from "@/lib/discovery";
 import { closingDateHasPassed, getVacancies, londonDateString } from "@/lib/vacancies";
 
@@ -35,11 +34,7 @@ async function runScheduledCheck(request: Request) {
   const expired = getVacancies()
     .map((vacancy) => discoveryRecordForExpiry(vacancy.slug, vacancy.closingOn, today))
     .filter((record) => record !== null);
-  const live: Record<string, LiveJobCheck> = {};
-  for (const record of expired) {
-    live[record.path] = { status: 200, noindex: true, hasJobPosting: false };
-  }
-  const plan = planDiscovery(expired, live);
+  const plan = planDiscovery(expired);
   const delivery = await deliverDiscovery();
 
   return NextResponse.json({

@@ -86,6 +86,7 @@ export default async function HomePage() {
       <section className="gradient-section py-20 lg:py-28" aria-labelledby="key-sectors">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
           <SectionHeading
+            id="key-sectors"
             eyebrow="Key Sectors"
             title="Sectors we recruit for"
             description="Specialist recruitment for lift engineering, fire & security, gate & door, refrigeration & HVAC and automotive & HGV across the United Kingdom."

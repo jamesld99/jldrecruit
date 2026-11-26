@@ -51,7 +51,7 @@ export default function ContactPage() {
               hard-to-find engineering role, or are a candidate looking for your
               next opportunity — get in touch and we will respond promptly.
             </p>
-            <p className="mt-4 text-sm leading-relaxed text-navy-500">
+            <p className="mt-4 text-sm leading-relaxed text-navy-700">
               {ukWideServicesSeo}
             </p>
           </div>
@@ -81,7 +81,7 @@ export default function ContactPage() {
                     </svg>
                   </div>
                   <div>
-                    <p className="text-sm font-medium text-navy-500">Phone</p>
+                    <p className="text-sm font-medium text-navy-700">Phone</p>
                     <p className="text-lg font-semibold text-navy-900">
                       {siteConfig.phoneDisplay}
                     </p>
@@ -98,7 +98,7 @@ export default function ContactPage() {
                     </svg>
                   </div>
                   <div>
-                    <p className="text-sm font-medium text-navy-500">Email</p>
+                    <p className="text-sm font-medium text-navy-700">Email</p>
                     <p className="text-lg font-semibold text-navy-900">
                       {siteConfig.email}
                     </p>
@@ -107,7 +107,7 @@ export default function ContactPage() {
               </div>
 
               <div className="mt-8">
-                <h3 className="text-sm font-semibold uppercase tracking-wider text-navy-500">
+                <h3 className="text-sm font-semibold uppercase tracking-wider text-navy-700">
                   Follow us
                 </h3>
                 <div className="mt-3">

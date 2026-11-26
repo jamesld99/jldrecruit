@@ -79,6 +79,20 @@ export default async function InsightArticlePage({ params }: Props) {
         <div className="mx-auto max-w-3xl px-4 sm:px-6 lg:px-8">
           {isPublished ? (
             <div className="space-y-10">
+              {article.references && article.references.length > 0 ? (
+                <nav aria-label="Sources">
+                  <h2 className="text-2xl font-bold text-navy-900">Sources</h2>
+                  <ul className="mt-4 space-y-2">
+                    {article.references.map((reference) => (
+                      <li key={reference.href}>
+                        <a href={reference.href} className="font-medium text-brand-700 underline-offset-2 hover:underline" rel="noopener noreferrer">
+                          {reference.label}
+                        </a>
+                      </li>
+                    ))}
+                  </ul>
+                </nav>
+              ) : null}
               {article.sections!.map((section) => (
                 <article key={section.heading}>
                   <h2 className="text-2xl font-bold text-navy-900">{section.heading}</h2>
@@ -89,6 +103,20 @@ export default async function InsightArticlePage({ params }: Props) {
                   ))}
                 </article>
               ))}
+              {article.relatedLinks && article.relatedLinks.length > 0 ? (
+                <nav aria-label="Related recruitment pages">
+                  <h2 className="text-2xl font-bold text-navy-900">Related pages</h2>
+                  <ul className="mt-4 space-y-2">
+                    {article.relatedLinks.map((link) => (
+                      <li key={link.href}>
+                        <Link href={link.href} className="font-medium text-brand-700 underline-offset-2 hover:underline">
+                          {link.label}
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                </nav>
+              ) : null}
               <div className="rounded-2xl border border-brand-200 bg-brand-50/50 p-8 card-shadow">
                 <h2 className="text-xl font-bold text-navy-900">Need recruitment support?</h2>
                 <p className="mt-4 leading-relaxed text-navy-600">

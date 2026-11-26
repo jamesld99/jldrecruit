@@ -33,7 +33,6 @@ export default function CompanyInformationPage() {
           <h1 className="text-4xl font-bold tracking-tight text-navy-900 sm:text-5xl">
             Company Information
           </h1>
-          <p className="mt-4 text-sm text-navy-700">Added 26 November 2026</p>
         </div>
       </section>
 
@@ -73,16 +72,10 @@ export default function CompanyInformationPage() {
           </ul>
           <h2>Registered office</h2>
           <p>
-            The registered office address is not published on this website yet.
-            It will be added on this page when the address that should be shown
-            has been confirmed. That address may be an accountant&rsquo;s
-            registered office service rather than a home address. Until then,
-            this page does not complete the company&rsquo;s website disclosure.
-          </p>
-          <p>
-            The public Companies House record remains available through the
-            company number above. This website does not copy that address into
-            its pages or its structured data.
+            The registered office address will be shown in this section when the
+            address to publish has been confirmed. JLD Recruit Ltd does not
+            invite visits to a customer office, and this page does not show a
+            map or a home address.
           </p>
         </div>
       </section>
