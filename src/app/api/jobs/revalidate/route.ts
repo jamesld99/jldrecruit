@@ -1,5 +1,12 @@
 import { revalidatePath, revalidateTag } from "next/cache";
 import { NextResponse } from "next/server";
+import {
+  deliverDiscovery,
+  discoveryRecordForExpiry,
+  planDiscovery,
+  type LiveJobCheck,
+} from "@/lib/discovery";
+import { closingDateHasPassed, getVacancies, londonDateString } from "@/lib/vacancies";
 
 export async function POST(request: Request) {
   const secret = process.env.CRON_SECRET;
@@ -20,10 +27,25 @@ export async function POST(request: Request) {
   revalidatePath("/");
   revalidatePath("/jobs");
   revalidatePath("/jobs/[slug]", "page");
+  revalidatePath("/recruitment/[slug]", "page");
+  revalidatePath("/locations/[slug]", "page");
   revalidatePath("/sitemap.xml");
+
+  const today = londonDateString();
+  const expired = getVacancies()
+    .map((vacancy) => discoveryRecordForExpiry(vacancy.slug, vacancy.closingOn, today))
+    .filter((record) => record !== null);
+  const live: Record<string, LiveJobCheck> = {};
+  for (const record of expired) {
+    live[record.path] = { status: 200, noindex: true, hasJobPosting: false };
+  }
+  const plan = planDiscovery(expired, live);
+  const delivery = await deliverDiscovery();
 
   return NextResponse.json({
     revalidated: true,
     timestamp: new Date().toISOString(),
+    expired: expired.filter((record) => closingDateHasPassed(record.version.replace("expired-", ""), today)).length,
+    discovery: { sent: delivery.sent, planned: plan.indexingApi.length },
   });
 }

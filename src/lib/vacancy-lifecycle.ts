@@ -16,9 +16,28 @@ export function suggestedClosingOn(publishedOn: string) {
   return addCalendarDays(publishedOn, STANDARD_VACANCY_OPEN_DAYS);
 }
 
+export function closingOnForNewVacancy(publishedOn: string, explicitClosingOn?: string) {
+  return explicitClosingOn ?? suggestedClosingOn(publishedOn);
+}
+
 export function extendClosingOn(currentClosingOn: string, extraDays: number) {
   if (extraDays <= 0) {
     throw new Error("An extension needs a positive number of days and a recorded reason.");
   }
   return addCalendarDays(currentClosingOn, extraDays);
+}
+
+/** Last day a vacancy remains open when it is closed before its recorded deadline. */
+export function closingOnForEarlyClose(today: string) {
+  return addCalendarDays(today, -1);
+}
+
+/** A reopened vacancy keeps its original URL and publication date. This only sets a new deadline. */
+export function closingOnForReopenedVacancy(today: string) {
+  return suggestedClosingOn(today);
+}
+
+/** A reminder date. It does not close a vacancy. */
+export function reviewDueOn(publishedOn: string) {
+  return addCalendarDays(publishedOn, 30);
 }

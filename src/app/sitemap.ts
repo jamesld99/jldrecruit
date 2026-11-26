@@ -29,14 +29,16 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const locationRoutes = locationPages.map(
     (page) => `/locations/${page.slug}`
   );
-  const insightRoutes = getPublishedInsightArticles().map(
-    (article) => `/insights/${article.slug}`
-  );
+  const insightEntries = getPublishedInsightArticles().map((article) => ({
+    url: `${siteConfig.url}/insights/${article.slug}`,
+    lastModified: "2026-11-26",
+    changeFrequency: "monthly" as const,
+    priority: 0.8,
+  }));
   const pageRoutes = [
     ...staticRoutes,
     ...recruitmentRoutes,
     ...locationRoutes,
-    ...insightRoutes,
   ];
 
   const pages = [...new Set(pageRoutes)].map((route) => ({
@@ -52,5 +54,5 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     priority: 0.8,
   }));
 
-  return [...pages, ...jobEntries];
+  return [...pages, ...insightEntries, ...jobEntries];
 }

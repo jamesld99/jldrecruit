@@ -1,3 +1,5 @@
+import { closingOnForNewVacancy } from "./vacancy-lifecycle";
+
 export type VacancyStatus = "draft" | "open" | "paused" | "filled" | "closed";
 
 export type PayFrequency = "hour" | "day" | "week" | "month" | "year";
@@ -162,13 +164,13 @@ export function assertVacancyDataset(records = vacancies) {
 }
 
 export function getVacancies() {
-  return vacancies;
+  return withLocalFixture(vacancies);
 }
 
 export function getPublishableVacancies() {
   assertVacancyDataset();
 
-  return vacancies
+  return withLocalFixture(vacancies)
     .filter(
       (vacancy) =>
         vacancy.status === "open" &&
@@ -180,7 +182,7 @@ export function getPublishableVacancies() {
 }
 
 export function getVacancyBySlug(slug: string) {
-  return vacancies.find((vacancy) => vacancy.slug === slug);
+  return withLocalFixture(vacancies).find((vacancy) => vacancy.slug === slug);
 }
 
 export function utcDateString(date = new Date()) {
@@ -188,13 +190,24 @@ export function utcDateString(date = new Date()) {
 }
 
 /** Calendar date in the UK, including the BST and GMT changeovers. */
-export function londonDateString(date = new Date()) {
+export function londonDateString(date?: Date) {
+  const override = !date ? process.env.VACANCY_CLOCK : undefined;
+  if (override) {
+    if (process.env.VERCEL_ENV === "production") {
+      throw new Error("VACANCY_CLOCK must not be set on the live website.");
+    }
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(override)) {
+      throw new Error("VACANCY_CLOCK must be a YYYY-MM-DD date.");
+    }
+    return override;
+  }
+
   return new Intl.DateTimeFormat("en-CA", {
     timeZone: "Europe/London",
     year: "numeric",
     month: "2-digit",
     day: "2-digit",
-  }).format(date);
+  }).format(date ?? new Date());
 }
 
 /**
@@ -210,7 +223,7 @@ export function closingDateHasPassed(
 }
 
 export function getPublicVacancySlugs() {
-  return vacancies
+  return withLocalFixture(vacancies)
     .filter((vacancy) => vacancy.status !== "draft")
     .map((vacancy) => vacancy.slug);
 }
@@ -244,10 +257,15 @@ function openVacancy(
     | "desirable"
     | "benefits"
   > &
-    Partial<Pick<Vacancy, "desirable" | "benefits">>
+    Partial<Pick<Vacancy, "desirable" | "benefits" | "closingOn">> & {
+      useStandardClosingWindow?: boolean;
+    }
 ): Vacancy {
+  const publishedOn = vacancy.publishedOn ?? NEW_VACANCIES_FIRST_PUBLISHED_ON;
+  const { useStandardClosingWindow: _useStandardClosingWindow, ...publicFields } = vacancy;
+  void _useStandardClosingWindow;
   return {
-    ...vacancy,
+    ...publicFields,
     desirable: vacancy.desirable ?? [],
     benefits: vacancy.benefits ?? [],
     payFrequency:
@@ -261,8 +279,63 @@ function openVacancy(
     workPattern: vacancy.workPattern ?? "Full time",
     status: "open",
     publicationApproved: true,
-    publishedOn: vacancy.publishedOn ?? NEW_VACANCIES_FIRST_PUBLISHED_ON,
+    publishedOn,
+    closingOn: vacancy.useStandardClosingWindow
+      ? closingOnForNewVacancy(publishedOn, vacancy.closingOn)
+      : vacancy.closingOn,
   };
+}
+
+/** Use this for a newly agreed vacancy. It sets the 120-day closing date unless a real deadline is supplied. */
+export function createFutureVacancy(
+  vacancy: Parameters<typeof openVacancy>[0]
+) {
+  return openVacancy({ ...vacancy, useStandardClosingWindow: true });
+}
+
+export const LOCAL_EXPIRY_FIXTURE_SLUG = "synthetic-expiry-fixture";
+
+/**
+ * A local production-preview fixture only. It is absent unless VACANCY_EXPIRY_FIXTURE=local,
+ * and it refuses to load when Vercel marks the deployment as production.
+ */
+function localExpiryFixture(): Vacancy | null {
+  if (process.env.VACANCY_EXPIRY_FIXTURE !== "local") return null;
+  if (process.env.VERCEL_ENV === "production") {
+    throw new Error("The local expiry fixture must not be enabled on the live website.");
+  }
+
+  const closingOn = process.env.VACANCY_FIXTURE_CLOSING ?? "2026-11-26";
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(closingOn)) {
+    throw new Error("VACANCY_FIXTURE_CLOSING must be a YYYY-MM-DD date.");
+  }
+
+  return createFutureVacancy({
+    id: "jld-fixture",
+    displayOrder: 1000,
+    slug: LOCAL_EXPIRY_FIXTURE_SLUG,
+    title: "Synthetic expiry fixture",
+    sector: "Engineering",
+    location: "Plymouth",
+    region: "Devon",
+    salary: "£30,000",
+    workingHours: "37.5 hours a week",
+    summary: "Local fixture used to prove a vacancy expires after its closing date.",
+    overview: ["This vacancy exists only in a local preview with the fixture switch turned on."],
+    responsibilities: ["Stay off the public website."],
+    requirements: ["Do not publish this fixture."],
+    seoTitle: "Synthetic expiry fixture",
+    metaDescription: "Local expiry fixture. This is not a vacancy.",
+    approvalNotes: ["Local preview fixture. Never enable this on Vercel production."],
+    publishedOn: "2026-11-26",
+    closingOn,
+  });
+}
+
+function withLocalFixture(records: Vacancy[]) {
+  const fixture = localExpiryFixture();
+  if (!fixture || records.some((record) => record.slug === fixture.slug)) return records;
+  return [...records, fixture];
 }
 
 export const vacancies: Vacancy[] = [
@@ -321,7 +394,7 @@ export const vacancies: Vacancy[] = [
       "Relevant lift servicing experience is essential.",
       "Relevant lift fault-finding experience is essential.",
     ],
-    seoTitle: "Lift Service & Call Out Engineer in North Wales and the North West",
+    seoTitle: "Lift Service and Call Out Engineer, North Wales and North West",
     metaDescription:
       "Lift servicing and breakdown response role across North Wales and North West England, advertised by JLD Recruit Ltd.",
     approvalNotes: [
@@ -349,7 +422,7 @@ export const vacancies: Vacancy[] = [
       "Maintain service quality and communication with customers.",
     ],
     requirements: ["Experience managing or supervising lift service operations is essential."],
-    seoTitle: "Lift Service Manager for the Midlands and M6 corridor",
+    seoTitle: "Lift Service Manager, Midlands and M6 corridor",
     metaDescription:
       "Lift service management role across the Midlands and M6 corridor, advertised by JLD Recruit Ltd.",
     approvalNotes: [
@@ -381,7 +454,7 @@ export const vacancies: Vacancy[] = [
       "NVQ Level 3 in Lift Engineering is essential.",
       "Previous lift installation experience is essential.",
     ],
-    seoTitle: "Lift Installation Engineer in Liverpool, Manchester and Stoke-on-Trent",
+    seoTitle: "Lift Installation Engineer, Liverpool, Manchester and Stoke",
     metaDescription:
       "Lift installation role across Liverpool, Manchester and Stoke-on-Trent, advertised by JLD Recruit Ltd. Salary up to £50,000.",
     approvalNotes: [
@@ -561,7 +634,7 @@ export const vacancies: Vacancy[] = [
     ],
     requirements: ["Previous industrial door or roller shutter fitting experience is essential."],
     benefits: ["Tools, PPE, uniform and training."],
-    seoTitle: "Industrial Door / Roller Shutter Fitter in Stockton-on-Tees",
+    seoTitle: "Industrial Door Fitter, Stockton-on-Tees",
     metaDescription:
       "Industrial door and roller shutter fitting role in Stockton-on-Tees, advertised by JLD Recruit Ltd. Pay is £20 per hour.",
     approvalNotes: [
@@ -664,7 +737,7 @@ export const vacancies: Vacancy[] = [
       "PPE and uniform.",
       "Overtime at one and one-third of normal rate.",
     ],
-    seoTitle: "Gate Installer / Groundworker in Great Brickhill",
+    seoTitle: "Gate Installer and Groundworker, Great Brickhill",
     metaDescription:
       "Gate installation and groundworks role in Great Brickhill, advertised by JLD Recruit Ltd. Salary from £30,000.",
     approvalNotes: [
@@ -697,7 +770,7 @@ export const vacancies: Vacancy[] = [
       "Company van, PPE and uniform.",
       "Overtime at one and one-third of normal rate.",
     ],
-    seoTitle: "Automated Gate Installation Engineer in Milton Keynes",
+    seoTitle: "Automated Gate Installation Engineer, Milton Keynes",
     metaDescription:
       "Automated gate installation role in the Milton Keynes area, advertised by JLD Recruit Ltd. Salary from £40,000.",
     approvalNotes: [
@@ -725,7 +798,7 @@ export const vacancies: Vacancy[] = [
       "Support safe completion of the site work.",
     ],
     requirements: ["Previous industrial door engineering experience is essential."],
-    seoTitle: "Senior Industrial Door Engineer in Milton Keynes",
+    seoTitle: "Senior Industrial Door Engineer, Milton Keynes",
     metaDescription:
       "Senior industrial door engineering role in Milton Keynes, advertised by JLD Recruit Ltd. Salary £40,000 to £50,000.",
     approvalNotes: [
@@ -784,7 +857,7 @@ export const vacancies: Vacancy[] = [
       "Test the equipment after the repair.",
     ],
     requirements: ["Automated gate servicing and breakdown experience is essential."],
-    seoTitle: "Automated Gate Service / Breakdown Engineer in Royston",
+    seoTitle: "Automated Gate Service Engineer, Royston",
     metaDescription:
       "Automated gate servicing and breakdown role in Royston, advertised by JLD Recruit Ltd. Salary £38,000 to £42,000.",
     approvalNotes: [
@@ -1042,7 +1115,7 @@ export const vacancies: Vacancy[] = [
     applicationMethod: "email",
     status: "open",
     employerConfidential: true,
-    seoTitle: "Fire & Security Engineer Job in Barnstaple, Devon",
+    seoTitle: "Fire and Security Engineer, Barnstaple",
     metaDescription:
       "Fire & Security Engineer vacancy in Barnstaple. Installation and commissioning of fire detection, CCTV, access control and intruder alarms. Salary £34,000 – £42,000.",
     publicationApproved: true,
@@ -1138,7 +1211,7 @@ export const vacancies: Vacancy[] = [
     applicationMethod: "email",
     status: "open",
     employerConfidential: true,
-    seoTitle: "Motor Vehicle Technician Job in Bournemouth, Dorset",
+    seoTitle: "Motor Vehicle Technician, Bournemouth",
     metaDescription:
       "Motor Vehicle Technician vacancy in Bournemouth. Servicing, diagnostics and repairs, Monday to Friday with no weekend work. Salary £33,000 – £40,000.",
     publicationApproved: true,
@@ -1183,7 +1256,7 @@ export const vacancies: Vacancy[] = [
     applicationMethod: "email",
     status: "open",
     employerConfidential: true,
-    seoTitle: "Vehicle Technician / MOT Tester Jobs in Barnstaple, Devon",
+    seoTitle: "Vehicle Technician and MOT Tester, Barnstaple",
     metaDescription:
       "Vehicle Technician / MOT Tester vacancies in Barnstaple. Servicing, diagnostics and repairs. MOT licence beneficial but not essential. Salary £30,000 – £50,000.",
     publicationApproved: true,
@@ -1229,7 +1302,7 @@ export const vacancies: Vacancy[] = [
     applicationMethod: "email",
     status: "open",
     employerConfidential: true,
-    seoTitle: "Vehicle Technician / MOT Tester Job in Torquay, Devon",
+    seoTitle: "Vehicle Technician and MOT Tester, Torquay",
     metaDescription:
       "Vehicle Technician / MOT Tester vacancy in Torquay. Servicing, diagnostics and repairs. MOT licence beneficial but not essential. Salary £30,000 – £50,000.",
     publicationApproved: true,

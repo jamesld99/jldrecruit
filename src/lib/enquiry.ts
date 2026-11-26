@@ -6,6 +6,11 @@ export function isEnquiryTestMode() {
   return process.env.NODE_ENV === "development";
 }
 
+/** Local synthetic submissions only. Production stays on the normal mail path. */
+export function isEnquiryMockTransport() {
+  return process.env.ENQUIRY_TRANSPORT === "mock";
+}
+
 export function isEmployerDeliveryTest() {
   return (
     process.env.NODE_ENV === "development" &&

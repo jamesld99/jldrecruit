@@ -376,6 +376,10 @@ export async function sendEnquiryEmail(input: {
   html: string;
   attachments?: Array<{ filename: string; content: string; contentType: string }>;
 }) {
+  if (process.env.ENQUIRY_TRANSPORT === "mock") {
+    return { ok: true as const };
+  }
+
   const apiKey = process.env.RESEND_API_KEY?.trim();
   if (!apiKey) return { error: enquiryProblems.unavailable.error };
 

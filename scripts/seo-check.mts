@@ -1,9 +1,11 @@
+import { readFileSync } from "node:fs";
 import { getJobs } from "../src/lib/jobs.ts";
 import { getPublishedInsightArticles } from "../src/lib/insights.ts";
-import { closingDateHasPassed, londonDateString } from "../src/lib/vacancies.ts";
+import { closingDateHasPassed, createFutureVacancy, getVacancyBySlug, LOCAL_EXPIRY_FIXTURE_SLUG, londonDateString } from "../src/lib/vacancies.ts";
 import { parseSalaryRange, getJobPostingSchema, outwardPostcode } from "../src/lib/schema.ts";
-import { deliverDiscovery, planDiscovery, shouldRetryDiscoveryStatus } from "../src/lib/discovery.ts";
-import { suggestedClosingOn } from "../src/lib/vacancy-lifecycle.ts";
+import { deliverDiscovery, discoveryRecordForExpiry, dispatchDiscovery, indexNowBody, planDiscovery, shouldRetryDiscoveryStatus } from "../src/lib/discovery.ts";
+import { closingOnForEarlyClose, closingOnForReopenedVacancy, reviewDueOn, suggestedClosingOn } from "../src/lib/vacancy-lifecycle.ts";
+import { isEnquiryMockTransport } from "../src/lib/enquiry.ts";
 import { jobsForLocationPage } from "../src/lib/location-jobs.ts";
 import { currentLocationIsValid, isRelevantExperience } from "../src/lib/candidate-questions.ts";
 
@@ -101,6 +103,31 @@ for (const slug of [
 if (suggestedClosingOn("2026-11-12") !== "2027-03-12") {
   throw new Error("A 120-day closing suggestion is wrong");
 }
+const futureVacancy = createFutureVacancy({
+  id: "jld-test-only",
+  displayOrder: 999,
+  slug: "synthetic-future-role",
+  title: "Synthetic role",
+  sector: "Test",
+  location: "Test town",
+  summary: "Synthetic vacancy used only by the regression check.",
+  overview: ["This record is not published."],
+  responsibilities: ["Stay out of the public site."],
+  requirements: ["Do not publish this record."],
+  seoTitle: "Synthetic role",
+  metaDescription: "Not for publication.",
+  approvalNotes: ["Regression fixture."],
+  publishedOn: "2026-11-26",
+});
+if (futureVacancy.closingOn !== "2027-03-26" || futureVacancy.status !== "open") {
+  throw new Error("A new vacancy did not receive the 120-day closing date");
+}
+if ("useStandardClosingWindow" in futureVacancy) {
+  throw new Error("The internal closing-window flag leaked onto the vacancy");
+}
+if (isEnquiryMockTransport()) {
+  throw new Error("Mock mail must stay off unless the preview sets it explicitly");
+}
 if (jobs.some((job) => job.closingDate)) {
   throw new Error("Existing vacancies must not receive an automatic closing date");
 }
@@ -159,5 +186,86 @@ if (!currentLocationIsValid("Plymouth") || currentLocationIsValid("Not applicabl
 if (plan.indexNow.urlList.some((url) => !url.startsWith("https://www.jldrecruit.co.uk/"))) {
   throw new Error("Discovery plan included a non-canonical URL");
 }
+if (process.env.VACANCY_EXPIRY_FIXTURE || process.env.VACANCY_CLOCK || process.env.DISCOVERY_SEND) {
+  throw new Error("Local fixture or discovery switches must stay unset for the normal check");
+}
+if (getVacancyBySlug(LOCAL_EXPIRY_FIXTURE_SLUG)) {
+  throw new Error("The expiry fixture is visible without its local switch");
+}
+
+const lock = JSON.parse(readFileSync(new URL("../package-lock.json", import.meta.url), "utf8")) as {
+  packages: Record<string, { version?: string }>;
+};
+for (const [name, version] of [
+  ["next", "15.5.29"],
+  ["nanoid", "3.3.20"],
+  ["postcss", "8.5.33"],
+  ["sharp", "0.35.5"],
+  ["source-map-js", "1.2.4"],
+]) {
+  if (lock.packages[`node_modules/${name}`]?.version !== version) {
+    throw new Error(`${name} is not pinned to the patched version ${version}`);
+  }
+}
+
+const gate = getPublishedInsightArticles().find((article) => article.slug === "gate-engineer-salary-guide-2026");
+if (!JSON.stringify(gate).includes("not the pay for vehicle gates")) {
+  throw new Error("The gate guide must not present the pedestrian-door figure as gate pay");
+}
+if (closingOnForEarlyClose("2026-11-26") !== "2026-11-25") {
+  throw new Error("Early closure did not move the deadline to the previous day");
+}
+if (closingOnForReopenedVacancy("2026-11-26") !== "2027-03-26") {
+  throw new Error("Reopening did not apply a fresh 120-day window");
+}
+if (reviewDueOn("2026-11-12") !== "2026-12-12") {
+  throw new Error("The 30-day review date is wrong");
+}
+if (discoveryRecordForExpiry("lift-service-manager-midlands", undefined, "2026-11-27") !== null) {
+  throw new Error("A vacancy without a deadline must not emit an expiry event");
+}
+const expiry = discoveryRecordForExpiry("synthetic-expiry-fixture", "2026-11-26", "2026-11-27");
+if (expiry?.action !== "deleted" || expiry.version !== "expired-2026-11-26") {
+  throw new Error("An expired vacancy did not create a removal event");
+}
+
+let transportCalls = 0;
+const blocked = await dispatchDiscovery(plan, async () => {
+  transportCalls += 1;
+  return { status: 200 };
+}, { approved: false, indexNowKey: "local-proof-key" });
+if (blocked.attempted !== 0 || transportCalls !== 0) {
+  throw new Error("A disabled discovery dispatch called its transport");
+}
+const originalFetch = globalThis.fetch;
+let fetchCalls = 0;
+globalThis.fetch = (async () => {
+  fetchCalls += 1;
+  return new Response(null, { status: 599 });
+}) as typeof fetch;
+try {
+  await deliverDiscovery();
+  if (fetchCalls !== 0) throw new Error("The website discovery entry point called fetch");
+} finally {
+  globalThis.fetch = originalFetch;
+}
+const sent = await dispatchDiscovery(
+  planDiscovery([expiry], { "/jobs/synthetic-expiry-fixture": { status: 200, noindex: true, hasJobPosting: false } }),
+  async () => ({ status: transportCalls++ === 0 ? 500 : 200 }),
+  { approved: true, indexNowKey: "local-proof-key", sleep: async () => {}, maxAttempts: 3 }
+);
+if (!sent.sent || sent.attempted < 2) {
+  throw new Error("The mocked discovery sender did not retry a failed notification");
+}
+let rejected = false;
+try {
+  indexNowBody(
+    { ...plan, indexNow: { ...plan.indexNow, urlList: ["https://evil.example/jobs"] } },
+    "local-proof-key"
+  );
+} catch {
+  rejected = true;
+}
+if (!rejected) throw new Error("Discovery accepted a non-canonical URL");
 
 console.log(`SEO checks passed: ${jobs.length} jobs, ${publishedInsights.length} published insights.`);
