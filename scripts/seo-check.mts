@@ -6,11 +6,12 @@ import { parseSalaryRange, getJobPostingSchema, outwardPostcode } from "../src/l
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { clearDiscoveryMemory, createGoogleIndexingTransport, createIndexNowTransport, deliverDiscovery, discoveryRecordForExpiry, dispatchDiscovery, googleIndexingEnabled, indexNowBody, indexNowEnabled, parseLiveDocument, planDiscovery, reconcileReceipts, rollbackReceipts, runDiscoveryCycle, shouldRetryDiscoveryStatus } from "../src/lib/discovery.ts";
-import { readLedger } from "../src/lib/discovery-ledger.ts";
+import { clearDiscoveryMemory, createGoogleIndexingTransport, createIndexNowTransport, deliverDiscovery, discoveryRecordForExpiry, dispatchDiscovery, googleAccessTokenFromServiceAccount, googleIndexingEnabled, indexNowBody, indexNowEnabled, parseLiveDocument, planDiscovery, reconcileReceipts, recordsFromVacancies, rollbackReceipts, runDiscoveryCycle, shouldRetryDiscoveryStatus, vacancyDiscoveryVersion } from "../src/lib/discovery.ts";
+import { emptyLedger, readLedger } from "../src/lib/discovery-ledger.ts";
+import { compareAndSwapDiscoveryState, establishDiscoveryState, readDiscoveryState } from "../src/lib/discovery-git.ts";
 import { reviewsFetchEnabled } from "../src/lib/enquiry.ts";
 import { closingOnForEarlyClose, closingOnForReopenedVacancy, reviewDueOn, suggestedClosingOn } from "../src/lib/vacancy-lifecycle.ts";
-import { isEnquiryMockTransport, reviewFixtureEnabled } from "../src/lib/enquiry.ts";
+import { isEnquiryMockTransport, localDevelopmentAuthorised, reviewFixtureEnabled } from "../src/lib/enquiry.ts";
 import { locationPages } from "../src/lib/location-pages.ts";
 import { jobsForLocationPage } from "../src/lib/location-jobs.ts";
 import { currentLocationIsValid, isRelevantExperience } from "../src/lib/candidate-questions.ts";
@@ -153,13 +154,13 @@ const plan = planDiscovery(
     },
   ],
   {
-    "/jobs/lift-service-manager-midlands": { status: 200, noindex: false, hasJobPosting: true },
-    "/insights/hgv-technician-salary-guide-2026": { status: 200, noindex: false, hasJobPosting: false },
+    "/jobs/lift-service-manager-midlands": { status: 200, noindex: false, hasJobPosting: true, canonicalOk: true, robotsBlocked: false },
+    "/insights/hgv-technician-salary-guide-2026": { status: 200, noindex: false, hasJobPosting: false, canonicalOk: true, robotsBlocked: false },
   }
 );
 const temporaryRemoval = planDiscovery(
   [{ path: "/jobs/synthetic-expiry-fixture", kind: "job", action: "deleted", version: "expired-2026-11-26" }],
-  { "/jobs/synthetic-expiry-fixture": { status: 503, noindex: true, hasJobPosting: false } }
+  { "/jobs/synthetic-expiry-fixture": { status: 503, noindex: true, hasJobPosting: false, canonicalOk: false, robotsBlocked: false } }
 );
 if (temporaryRemoval.indexingApi.length !== 0 || temporaryRemoval.indexNow.urlList.length !== 0) {
   throw new Error("A temporary server response was treated as a removed vacancy");
@@ -186,8 +187,7 @@ if (
   process.env.VACANCY_CLOCK ||
   process.env.DISCOVERY_SEND ||
   process.env.DISCOVERY_INDEXNOW ||
-  process.env.DISCOVERY_GOOGLE ||
-  process.env.GOOGLE_REVIEWS_FETCH
+  process.env.DISCOVERY_GOOGLE
 ) {
   throw new Error("Local fixture or discovery switches must stay unset for the normal check");
 }
@@ -300,7 +300,7 @@ try {
   globalThis.fetch = originalFetch;
 }
 const sent = await dispatchDiscovery(
-  planDiscovery([expiry], { "/jobs/synthetic-expiry-fixture": { status: 200, noindex: true, hasJobPosting: false } }),
+  planDiscovery([expiry], { "/jobs/synthetic-expiry-fixture": { status: 200, noindex: true, hasJobPosting: false, canonicalOk: true, robotsBlocked: false } }),
   async () => ({ status: transportCalls++ === 0 ? 500 : 200 }),
   { approved: true, indexNowKey: "local-proof-key", sleep: async () => {}, maxAttempts: 3 }
 );
@@ -359,6 +359,7 @@ process.env.REVIEWS_FIXTURE = "local";
 if (!reviewFixtureEnabled()) throw new Error("The local review fixture did not load");
 
 const savedVercelEnv = process.env.VERCEL_ENV;
+const savedNodeEnv = process.env.NODE_ENV;
 process.env.VERCEL_ENV = "production";
 process.env.ENQUIRY_TRANSPORT = "mock";
 process.env.VACANCY_EXPIRY_FIXTURE = "local";
@@ -378,13 +379,28 @@ try {
     },
   });
   if (hosted.sent || hostedCalls !== 0) throw new Error("A hosted deployment called the discovery transport");
+  process.env.VERCEL = "1";
+  delete process.env.VERCEL_ENV;
+  process.env.NODE_ENV = "development";
+  if (isEnquiryMockTransport() || reviewFixtureEnabled() || localDevelopmentAuthorised()) {
+    throw new Error("A Vercel process without VERCEL_ENV was treated as local");
+  }
+  if (getVacancyBySlug(LOCAL_EXPIRY_FIXTURE_SLUG)) throw new Error("The expiry fixture loaded when VERCEL was set");
+  if (londonDateString() === "1999-01-01") throw new Error("The vacancy clock ran when VERCEL was set");
+  process.env.VERCEL_ENV = "development";
+  if (isEnquiryMockTransport() || reviewFixtureEnabled()) {
+    throw new Error("A contradictory Vercel environment enabled a local fixture");
+  }
 } finally {
+  delete process.env.VERCEL;
   if (savedVercelEnv === undefined) delete process.env.VERCEL_ENV;
   else process.env.VERCEL_ENV = savedVercelEnv;
   delete process.env.ENQUIRY_TRANSPORT;
   delete process.env.VACANCY_EXPIRY_FIXTURE;
   delete process.env.VACANCY_CLOCK;
   delete process.env.REVIEWS_FIXTURE;
+  if (savedNodeEnv === undefined) delete process.env.NODE_ENV;
+  else process.env.NODE_ENV = savedNodeEnv;
 }
 
 const sampleVacancy = {
@@ -396,26 +412,40 @@ const sampleVacancy = {
   salary: "£30,000",
   summary: "A synthetic vacancy used only by the regression check.",
 };
-const liveJob = { status: 200, noindex: false, hasJobPosting: true };
-const liveClosed = { status: 200, noindex: true, hasJobPosting: false };
+const liveJob = { status: 200, noindex: false, hasJobPosting: true, canonicalOk: true, robotsBlocked: false };
+const liveClosed = { status: 200, noindex: true, hasJobPosting: false, canonicalOk: true, robotsBlocked: false };
 const ledgerDirectory = await mkdtemp(join(tmpdir(), "jld-discovery-"));
 const ledgerPath = join(ledgerDirectory, "ledger.json");
 process.env.DISCOVERY_INDEXNOW = "on";
 process.env.DISCOVERY_GOOGLE = "on";
 try {
   if (!indexNowEnabled() || !googleIndexingEnabled()) throw new Error("Discovery switches did not turn on for the isolated test");
+  const missingState = await runDiscoveryCycle({
+    vacancies: [sampleVacancy],
+    today: "2026-11-26",
+    ledgerPath,
+    allowSend: true,
+    live: { "/jobs/synthetic-discovery-role": liveJob },
+    indexNow: async () => { throw new Error("missing state sent"); },
+    google: async () => { throw new Error("missing state sent"); },
+    indexNowKey: "local-proof-key",
+    sleep: async () => {},
+  });
+  if (missingState.baselined || missingState.attempted !== 0) throw new Error("A missing discovery state was treated as a baseline");
   const baseline = await runDiscoveryCycle({
     vacancies: [sampleVacancy],
     today: "2026-11-26",
     ledgerPath,
     allowSend: true,
+    establish: true,
+    pages: [{ path: "/insights/hgv-technician-salary-guide-2026", hash: "page-a" }],
     live: { "/jobs/synthetic-discovery-role": liveJob },
     indexNow: async () => { throw new Error("baseline sent"); },
     google: async () => { throw new Error("baseline sent"); },
     indexNowKey: "local-proof-key",
     sleep: async () => {},
   });
-  if (baseline.attempted !== 0 || !baseline.baselined) throw new Error("The first discovery run did not record a quiet baseline");
+  if (baseline.attempted !== 0 || !baseline.baselined) throw new Error("An explicit discovery baseline was not recorded");
 
   const quiet = await runDiscoveryCycle({
     vacancies: [sampleVacancy],
@@ -440,15 +470,13 @@ try {
     allowSend: true,
     live: { "/jobs/synthetic-discovery-role": liveJob },
     indexNow: async () => ({ status: indexNowStatus, retryAfterSeconds: indexNowStatus === 429 ? 2 : undefined }),
-    google: async () => {
-      if (indexNowStatus === 500) throw new Error("IndexNow failed");
-      return { status: googleStatus };
-    },
+    now: "2026-11-27T12:00:00.000Z",
+    google: async () => ({ status: indexNowStatus === 500 ? 503 : googleStatus }),
     indexNowKey: "local-proof-key",
     sleep: async (ms) => { sleeps.push(ms); },
     maxAttempts: 3,
   });
-  if (!changed.results.some((result) => result.provider === "google-indexing" && result.status === 599)) {
+  if (!changed.results.some((result) => result.provider === "google-indexing" && result.status === 503)) {
     throw new Error("An IndexNow failure was allowed to hide the Google result");
   }
 
@@ -464,18 +492,21 @@ try {
       indexNowCalls += 1;
       return indexNowCalls === 1 ? { status: 429, retryAfterSeconds: 2 } : { status: 202 };
     },
+    now: "2026-11-27T12:00:03.000Z",
     google: async () => ({ status: 200 }),
     indexNowKey: "local-proof-key",
     sleep: async (ms) => { sleeps.push(ms); },
     maxAttempts: 3,
   });
   if (!retried.results.some((result) => result.provider === "indexnow" && result.status === 202)) {
-    throw new Error("IndexNow 202 was not accepted");
+    throw new Error("IndexNow 202 was not recorded");
   }
   if (!sleeps.includes(2000)) throw new Error("Retry-After was ignored");
   if (!retried.results.some((result) => result.provider === "google-indexing" && result.status === 200)) {
     throw new Error("Google was skipped after IndexNow recovered");
   }
+  const pendingOwnership = (await readLedger(ledgerPath)).receipts.find((receipt) => receipt.provider === "indexnow" && receipt.status === 202);
+  if (pendingOwnership?.outcome !== "ownership-pending") throw new Error("IndexNow 202 was treated as fully accepted");
 
   const restarted = await runDiscoveryCycle({
     vacancies: [{ ...sampleVacancy, salary: "£32,000" }],
@@ -496,7 +527,7 @@ try {
     today: "2026-11-28",
     ledgerPath,
     allowSend: true,
-    live: { "/jobs/synthetic-discovery-role": { status: 503, noindex: true, hasJobPosting: false } },
+    live: { "/jobs/synthetic-discovery-role": { status: 503, noindex: true, hasJobPosting: false, canonicalOk: false, robotsBlocked: false } },
     indexNow: async () => { throw new Error("503 sent"); },
     google: async () => { throw new Error("503 sent"); },
     indexNowKey: "local-proof-key",
@@ -559,6 +590,128 @@ try {
   const reconciled = reconcileReceipts(await readLedger(ledgerPath), { "/jobs/synthetic-discovery-role": liveJob });
   if (reconciled.stale.length === 0) throw new Error("A deletion receipt was not marked stale after the page returned");
 
+  const secondPath = join(ledgerDirectory, "second.json");
+  const secondVacancy = { ...sampleVacancy, slug: "synthetic-discovery-role-two" };
+  await runDiscoveryCycle({
+    vacancies: [sampleVacancy],
+    today: "2026-11-26",
+    ledgerPath: secondPath,
+    establish: true,
+    allowSend: true,
+    indexNowKey: "local-proof-key",
+    sleep: async () => {},
+  });
+  const added = await runDiscoveryCycle({
+    vacancies: [sampleVacancy, secondVacancy],
+    today: "2026-11-26",
+    ledgerPath: secondPath,
+    allowSend: true,
+    live: {
+      "/jobs/synthetic-discovery-role": liveJob,
+      "/jobs/synthetic-discovery-role-two": liveJob,
+    },
+    indexNow: async () => ({ status: 200 }),
+    google: async () => ({ status: 200 }),
+    indexNowKey: "local-proof-key",
+    sleep: async () => {},
+  });
+  if (!added.results.some((result) => result.url.endsWith("/jobs/synthetic-discovery-role-two"))) {
+    throw new Error("A new vacancy was missed");
+  }
+  const removedVacancy = await runDiscoveryCycle({
+    vacancies: [sampleVacancy],
+    today: "2026-11-26",
+    ledgerPath: secondPath,
+    allowSend: true,
+    live: {
+      "/jobs/synthetic-discovery-role-two": { status: 404, noindex: false, hasJobPosting: false, canonicalOk: false, robotsBlocked: false },
+    },
+    indexNow: async () => ({ status: 200 }),
+    google: async () => ({ status: 200 }),
+    indexNowKey: "local-proof-key",
+    sleep: async () => {},
+  });
+  if (!removedVacancy.results.some((result) => result.url.endsWith("/jobs/synthetic-discovery-role-two"))) {
+    throw new Error("A removed vacancy was missed");
+  }
+  const pageLedger = join(ledgerDirectory, "pages.json");
+  await runDiscoveryCycle({
+    vacancies: [sampleVacancy],
+    pages: [{ path: "/insights/hgv-technician-salary-guide-2026", hash: "page-a" }],
+    today: "2026-11-26",
+    ledgerPath: pageLedger,
+    establish: true,
+    allowSend: true,
+    indexNowKey: "local-proof-key",
+    sleep: async () => {},
+  });
+  const pageChanged = await runDiscoveryCycle({
+    vacancies: [sampleVacancy],
+    pages: [{ path: "/insights/hgv-technician-salary-guide-2026", hash: "page-b" }],
+    today: "2026-11-26",
+    ledgerPath: pageLedger,
+    allowSend: true,
+    live: {
+      "/jobs/synthetic-discovery-role": liveJob,
+      "/insights/hgv-technician-salary-guide-2026": { status: 200, noindex: false, hasJobPosting: false, canonicalOk: true, robotsBlocked: false },
+    },
+    indexNow: async () => ({ status: 200 }),
+    google: async () => { throw new Error("A page change was sent to Google"); },
+    indexNowKey: "local-proof-key",
+    sleep: async () => {},
+  });
+  if (!pageChanged.results.some((result) => result.provider === "indexnow" && result.url.includes("/insights/"))) {
+    throw new Error("An Insight change was missed");
+  }
+  const badCanonical = await runDiscoveryCycle({
+    vacancies: [{ ...sampleVacancy, salary: "£33,000" }],
+    today: "2026-11-26",
+    ledgerPath: secondPath,
+    allowSend: true,
+    live: { "/jobs/synthetic-discovery-role": { ...liveJob, canonicalOk: false } },
+    indexNow: async () => { throw new Error("A bad canonical was sent"); },
+    google: async () => { throw new Error("A bad canonical was sent"); },
+    indexNowKey: "local-proof-key",
+    sleep: async () => {},
+  });
+  if (badCanonical.attempted !== 0) throw new Error("A page with the wrong canonical was notified");
+
+  const stateRepo = await mkdtemp(join(tmpdir(), "jld-discovery-git-"));
+  const gitInit = await import("node:child_process");
+  if (gitInit.spawnSync("git", ["init"], { cwd: stateRepo }).status !== 0) throw new Error("The local discovery repository could not be created");
+  const ledger = { ...emptyLedger(), baselined: true as const };
+  if (readDiscoveryState(stateRepo)) throw new Error("An empty repository reported discovery state");
+  const created = establishDiscoveryState(stateRepo, ledger);
+  const first = readDiscoveryState(stateRepo);
+  if (!first || first.sha !== created) throw new Error("The established discovery state could not be read");
+  const winner = compareAndSwapDiscoveryState(stateRepo, first.sha, { ledger, claim: { id: "one", until: "2026-11-26T12:02:00.000Z" } });
+  const loser = compareAndSwapDiscoveryState(stateRepo, first.sha, { ledger, claim: { id: "two", until: "2026-11-26T12:02:00.000Z" } });
+  if (!winner.ok || loser.ok) throw new Error("Two discovery writers were both accepted");
+  const openSnapshot = [{
+    slug: sampleVacancy.slug,
+    path: "/jobs/synthetic-discovery-role",
+    version: vacancyDiscoveryVersion(sampleVacancy),
+    state: "open" as const,
+    generation: 1,
+  }];
+  const firstClosure = recordsFromVacancies([{ ...sampleVacancy, status: "closed" }], openSnapshot, "2026-11-26");
+  const reopenedRecord = recordsFromVacancies([sampleVacancy], firstClosure.next, "2026-11-27");
+  const secondClosure = recordsFromVacancies([{ ...sampleVacancy, status: "closed" }], reopenedRecord.next, "2026-11-28");
+  if (!firstClosure.records[0] || firstClosure.records[0].version === secondClosure.records[0]?.version) {
+    throw new Error("A second closure was suppressed");
+  }
+  const { generateKeyPairSync } = await import("node:crypto");
+  const pair = generateKeyPairSync("rsa", { modulusLength: 2048 });
+  const rejectedToken = googleAccessTokenFromServiceAccount(
+    JSON.stringify({ client_email: "synthetic@example.com", private_key: pair.privateKey.export({ type: "pkcs8", format: "pem" }) }),
+    async () => new Response(null, { status: 401 })
+  );
+  await rejectedToken.then(
+    () => { throw new Error("A rejected Google token was accepted"); },
+    () => undefined
+  );
+  await rm(stateRepo, { recursive: true, force: true });
+
   let providerCalls = 0;
   const adapter = createIndexNowTransport(async () => {
     providerCalls += 1;
@@ -592,8 +745,15 @@ try {
 
 const savedReviewKey = process.env.GOOGLE_PLACES_API_KEY;
 process.env.GOOGLE_PLACES_API_KEY = "local-proof-key";
+process.env.GOOGLE_REVIEWS_FETCH = "approved";
+if (reviewsFetchEnabled()) throw new Error("Google reviews were fetched without a daily limit");
+process.env.GOOGLE_REVIEWS_DAILY_LIMIT = "8";
+if (!reviewsFetchEnabled()) throw new Error("A local review budget did not allow the optional fetch");
+process.env.VERCEL = "1";
+if (reviewsFetchEnabled()) throw new Error("A hosted process enabled Google review fetching");
+delete process.env.VERCEL;
+delete process.env.GOOGLE_REVIEWS_DAILY_LIMIT;
 delete process.env.GOOGLE_REVIEWS_FETCH;
-if (reviewsFetchEnabled()) throw new Error("Google reviews were fetched without the approved switch");
 delete process.env.GOOGLE_PLACES_API_KEY;
 if (savedReviewKey !== undefined) process.env.GOOGLE_PLACES_API_KEY = savedReviewKey;
 

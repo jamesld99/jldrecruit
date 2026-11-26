@@ -10,6 +10,7 @@ export type GoogleReview = {
   relativeTime: string;
   publishedAt?: string;
   flagContentUri?: string;
+  googleMapsUri?: string;
 };
 
 export type GoogleReviewsData = {
@@ -55,6 +56,7 @@ type PlacesReview = {
   relativePublishTimeDescription?: string;
   publishTime?: string;
   flagContentUri?: string;
+  googleMapsUri?: string;
   authorAttribution?: {
     displayName?: string;
     photoUri?: string;
@@ -126,6 +128,7 @@ function parseReview(review: PlacesReview): GoogleReview | null {
     relativeTime: review.relativePublishTimeDescription ?? "",
     ...(review.publishTime ? { publishedAt: review.publishTime.slice(0, 10) } : {}),
     ...(review.flagContentUri ? { flagContentUri: review.flagContentUri } : {}),
+    ...(review.googleMapsUri ? { googleMapsUri: review.googleMapsUri } : {}),
   };
 }
 
@@ -141,7 +144,7 @@ async function fetchGoogleReviewsFromApi(): Promise<GoogleReviewsData | null> {
     headers: {
       "Content-Type": "application/json",
       "X-Goog-Api-Key": apiKey,
-      "X-Goog-FieldMask": "displayName,rating,userRatingCount,googleMapsUri,reviews.rating,reviews.text,reviews.relativePublishTimeDescription,reviews.publishTime,reviews.authorAttribution,reviews.flagContentUri",
+      "X-Goog-FieldMask": "displayName,rating,userRatingCount,googleMapsUri,reviews.rating,reviews.text,reviews.relativePublishTimeDescription,reviews.publishTime,reviews.authorAttribution,reviews.flagContentUri,reviews.googleMapsUri",
     },
     signal: AbortSignal.timeout(8000),
     cache: "no-store",

@@ -1,3 +1,5 @@
+import { createSign } from "node:crypto";
+import { isHostedDeployment } from "@/lib/enquiry";
 import {
   emptyLedger,
   hasReceipt,
@@ -25,6 +27,8 @@ export type LiveJobCheck = {
   status: number;
   noindex: boolean;
   hasJobPosting: boolean;
+  canonicalOk: boolean;
+  robotsBlocked: boolean;
 };
 
 export type DiscoveryPlan = {
@@ -55,14 +59,14 @@ export function dedupeDiscoveryRecords(records: DiscoveryRecord[]) {
 export function indexingOperation(record: DiscoveryRecord, live?: LiveJobCheck) {
   if (record.kind !== "job" || !record.path.startsWith("/jobs/")) return null;
   if (!live) return null;
-  if (record.action === "updated" && live.status === 200 && live.hasJobPosting && !live.noindex) {
+  if (record.action === "updated" && live.status === 200 && live.hasJobPosting && !live.noindex && live.canonicalOk && !live.robotsBlocked) {
     return "URL_UPDATED" as const;
   }
   if (live.status === 503) return null;
-  if (
-    record.action === "deleted" &&
-    (live.status === 404 || live.status === 410 || (live.status === 200 && live.noindex && !live.hasJobPosting))
-  ) {
+  if (record.action === "deleted" && (live.status === 404 || live.status === 410)) {
+    return "URL_DELETED" as const;
+  }
+  if (record.action === "deleted" && live.status === 200 && live.noindex && !live.hasJobPosting && live.canonicalOk) {
     return "URL_DELETED" as const;
   }
   return null;
@@ -70,14 +74,21 @@ export function indexingOperation(record: DiscoveryRecord, live?: LiveJobCheck) 
 
 export function deletionIsConfirmed(live?: LiveJobCheck) {
   if (!live || live.status === 503) return false;
-  return live.status === 404 || live.status === 410 || (live.status === 200 && live.noindex && !live.hasJobPosting);
+  if (live.status === 404 || live.status === 410) return true;
+  return live.status === 200 && live.noindex && !live.hasJobPosting && live.canonicalOk;
 }
 
 export function updateIsConfirmed(live?: LiveJobCheck) {
-  return Boolean(live && live.status === 200 && !live.noindex);
+  return Boolean(live && live.status === 200 && !live.noindex && !live.robotsBlocked && live.hasJobPosting && live.canonicalOk);
 }
 
 function responseCanBeNotified(record: DiscoveryRecord, live?: LiveJobCheck) {
+  if (!live || live.status === 503) return false;
+  if (record.action === "deleted" && (live.status === 404 || live.status === 410)) return true;
+  if (!live.canonicalOk || live.robotsBlocked) return false;
+  if (record.kind === "page") {
+    return record.action === "deleted" ? deletionIsConfirmed(live) : live.status === 200 && !live.noindex;
+  }
   if (record.action === "deleted") return deletionIsConfirmed(live);
   return updateIsConfirmed(live);
 }
@@ -264,7 +275,7 @@ export function clearDiscoveryMemory() {
 }
 
 function hostedDeployment() {
-  return process.env.VERCEL_ENV === "production" || process.env.VERCEL_ENV === "preview";
+  return isHostedDeployment();
 }
 
 /**
@@ -332,27 +343,72 @@ export function recordsFromVacancies(
     const open = vacancy.status === "open" && (!vacancy.closingOn || vacancy.closingOn >= today);
     const earlier = previous.find((item) => item.slug === vacancy.slug);
     const state = open ? "open" : "closed";
-    next.push({ slug: vacancy.slug, path, version, state });
+    let generation = earlier?.generation ?? 0;
+    let event: DiscoveryRecord | null = null;
 
-    if (!earlier) continue;
-    if (!open && earlier.state === "open") {
-      records.push({ path, kind: "job", action: "deleted", version: `closed-${version}` });
-    } else if (open && earlier.state === "closed") {
-      records.push({ path, kind: "job", action: "updated", version: `reopened-${version}` });
-    } else if (open && earlier.version !== version) {
-      records.push({ path, kind: "job", action: "updated", version: `updated-${version}` });
+    if (!earlier && open) {
+      generation = 1;
+      event = { path, kind: "job", action: "updated", version: `published-${generation}-${version}` };
+    } else if (earlier && !open && earlier.state === "open") {
+      generation += 1;
+      event = { path, kind: "job", action: "deleted", version: `closed-${generation}-${version}` };
+    } else if (earlier && open && earlier.state === "closed") {
+      generation += 1;
+      event = { path, kind: "job", action: "updated", version: `reopened-${generation}-${version}` };
+    } else if (earlier && open && earlier.version !== version) {
+      generation += 1;
+      event = { path, kind: "job", action: "updated", version: `updated-${generation}-${version}` };
     }
+
+    next.push({ slug: vacancy.slug, path, version, state, generation });
+    if (event) records.push(event);
+  }
+
+  for (const earlier of previous) {
+    if (current.some((vacancy) => vacancy.slug === earlier.slug) || earlier.state !== "open") continue;
+    const generation = earlier.generation + 1;
+    records.push({
+      path: earlier.path,
+      kind: "job",
+      action: "deleted",
+      version: `removed-${generation}-${earlier.version}`,
+    });
+    next.push({ ...earlier, state: "closed", generation });
   }
 
   return { records, next };
 }
 
-export function parseLiveDocument(status: number, body: string): LiveJobCheck {
-  const noindex = /name="robots"[^>]*content="[^"]*noindex/i.test(body) || /content="[^"]*noindex[^"]*"[^>]*name="robots"/i.test(body);
+export function recordsFromPages(
+  current: { path: string; hash: string }[],
+  previous: { path: string; hash: string }[]
+) {
+  const records: DiscoveryRecord[] = [];
+  const next: { path: string; hash: string }[] = [];
+  for (const page of current) {
+    if (!page.path.startsWith("/") || page.path.startsWith("//") || page.path.includes("?")) continue;
+    const earlier = previous.find((item) => item.path === page.path);
+    next.push(page);
+    if (!earlier) records.push({ path: page.path, kind: "page", action: "updated", version: `published-${page.hash}` });
+    else if (earlier.hash !== page.hash) records.push({ path: page.path, kind: "page", action: "updated", version: `updated-${page.hash}` });
+  }
+  for (const earlier of previous) {
+    if (current.some((page) => page.path === earlier.path)) continue;
+    records.push({ path: earlier.path, kind: "page", action: "deleted", version: `removed-${earlier.hash}` });
+  }
+  return { records, next };
+}
+
+export function parseLiveDocument(status: number, body: string, robotsHeader = ""): LiveJobCheck {
+  const htmlNoindex = /name="robots"[^>]*content="[^"]*noindex/i.test(body) || /content="[^"]*noindex[^"]*"[^>]*name="robots"/i.test(body);
+  const noindex = htmlNoindex || /noindex/i.test(robotsHeader);
+  const canonical = body.match(/rel="canonical" href="(https:\/\/www\.jldrecruit\.co\.uk\/[^"]*)"/);
   return {
     status,
     noindex,
     hasJobPosting: /"@type"\s*:\s*"JobPosting"/.test(body),
+    canonicalOk: Boolean(canonical),
+    robotsBlocked: /noindex/i.test(robotsHeader),
   };
 }
 
@@ -385,6 +441,32 @@ export function createIndexNowTransport(fetchImpl: typeof fetch = fetch): Discov
   };
 }
 
+export async function googleAccessTokenFromServiceAccount(serviceAccountJson: string, fetchImpl: typeof fetch = fetch) {
+  const account = JSON.parse(serviceAccountJson) as { client_email?: string; private_key?: string };
+  if (!account.client_email || !account.private_key) throw new Error("Google service account is incomplete.");
+  const issuedAt = Math.floor(Date.now() / 1000);
+  const header = Buffer.from(JSON.stringify({ alg: "RS256", typ: "JWT" })).toString("base64url");
+  const claim = Buffer.from(JSON.stringify({
+    iss: account.client_email,
+    scope: "https://www.googleapis.com/auth/indexing",
+    aud: "https://oauth2.googleapis.com/token",
+    iat: issuedAt,
+    exp: issuedAt + 3600,
+  })).toString("base64url");
+  const signer = createSign("RSA-SHA256");
+  signer.update(`${header}.${claim}`);
+  const assertion = `${header}.${claim}.${signer.sign(account.private_key).toString("base64url")}`;
+  const response = await fetchImpl("https://oauth2.googleapis.com/token", {
+    method: "POST",
+    headers: { "content-type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({ grant_type: "urn:ietf:params:oauth:grant-type:jwt-bearer", assertion }),
+  });
+  if (!response.ok) throw new Error("Google did not issue an access token.");
+  const payload = (await response.json()) as { access_token?: string };
+  if (!payload.access_token) throw new Error("Google did not issue an access token.");
+  return payload.access_token;
+}
+
 export function createGoogleIndexingTransport(
   accessToken: string,
   fetchImpl: typeof fetch = fetch
@@ -411,7 +493,7 @@ export async function fetchCanonicalLive(path: string, fetchImpl: typeof fetch =
     signal: AbortSignal.timeout(8000),
   });
   const body = response.status === 200 ? await response.text() : "";
-  return parseLiveDocument(response.status, body);
+  return parseLiveDocument(response.status, body, response.headers.get("x-robots-tag") ?? "");
 }
 
 async function sendWithRetry(
@@ -453,10 +535,41 @@ export async function runDiscoveryCycle(options: {
   sleep?: (ms: number) => Promise<void>;
   maxAttempts?: number;
   now?: string;
+  establish?: boolean;
+  pages?: { path: string; hash: string }[];
 }) {
   const started = options.ledger ?? (options.ledgerPath ? await readLedger(options.ledgerPath) : emptyLedger());
+  if (!started.baselined) {
+    const plannedRecords = recordsFromVacancies(options.vacancies, [], options.today);
+    if (options.establish !== true) {
+      return {
+        plan: planDiscovery([]),
+        ledger: started,
+        attempted: 0,
+        results: [] as { provider: string; url: string; status: number }[],
+        sent: false,
+        baselined: false,
+      };
+    }
+    const established = {
+      ...started,
+      baselined: true,
+      vacancies: plannedRecords.next,
+      pages: options.pages ?? [],
+    };
+    if (options.ledgerPath) await writeLedger(options.ledgerPath, established);
+    return {
+      plan: planDiscovery([]),
+      ledger: established,
+      attempted: 0,
+      results: [] as { provider: string; url: string; status: number }[],
+      sent: false,
+      baselined: true,
+    };
+  }
   const plannedRecords = recordsFromVacancies(options.vacancies, started.vacancies, options.today);
-  const pending = started.baselined ? plannedRecords.records : [];
+  const pagePlan = options.pages ? recordsFromPages(options.pages, started.pages) : { records: [], next: started.pages };
+  const pending = [...plannedRecords.records, ...pagePlan.records];
   const live: Record<string, LiveJobCheck> = { ...(options.live ?? {}) };
 
   if (options.fetchLive) {
@@ -469,7 +582,7 @@ export async function runDiscoveryCycle(options: {
   const sleep = options.sleep ?? (async () => {});
   const maxAttempts = options.maxAttempts ?? 3;
   const receivedAt = options.now ?? "1970-01-01T00:00:00.000Z";
-  let ledger = started.baselined ? started : { ...started, baselined: true, vacancies: plannedRecords.next };
+  let ledger = started;
   const results: { provider: string; url: string; status: number }[] = [];
   let attempted = 0;
 
@@ -478,7 +591,12 @@ export async function runDiscoveryCycle(options: {
   if (canSend && indexNowEnabled() && options.indexNow && options.indexNowKey) {
     const pendingUrls = plan.indexNow.urlList.filter((url) => {
       const version = plan.indexNow.versions[url];
-      return version && !hasReceipt(ledger, { provider: "indexnow", url, type: "indexnow", version });
+      if (!version) return false;
+      return !ledger.receipts.some((receipt) => {
+        if (receipt.provider !== "indexnow" || receipt.url !== url || receipt.version !== version) return false;
+        if (receipt.outcome === "retry") return Boolean(receipt.nextAttemptAt && receipt.nextAttemptAt > receivedAt);
+        return true;
+      });
     });
     if (pendingUrls.length > 0) {
       const request: DiscoverySendRequest = {
@@ -491,13 +609,15 @@ export async function runDiscoveryCycle(options: {
       attempted += sent.attempts;
       for (const url of pendingUrls) {
         results.push({ provider: "indexnow", url, status: sent.status });
-        if (sent.status >= 200 && sent.status < 300) {
+        if (sent.status === 202 || (sent.status >= 200 && sent.status < 300) || shouldRetryDiscoveryStatus(sent.status)) {
           ledger = rememberReceipt(ledger, {
             provider: "indexnow",
             url,
             type: "indexnow",
             version: plan.indexNow.versions[url],
             status: sent.status,
+            outcome: sent.status === 202 ? "ownership-pending" : sent.status >= 200 && sent.status < 300 ? "accepted" : "retry",
+            nextAttemptAt: shouldRetryDiscoveryStatus(sent.status) ? new Date(Date.parse(receivedAt) + 2000).toISOString() : undefined,
             receivedAt,
           });
         }
@@ -507,9 +627,11 @@ export async function runDiscoveryCycle(options: {
 
   if (canSend && googleIndexingEnabled() && options.google) {
     for (const operation of plan.indexingApi) {
-      if (hasReceipt(ledger, { provider: "google-indexing", url: operation.url, type: operation.type, version: operation.version })) {
+      if (ledger.receipts.some((receipt) => receipt.provider === "google-indexing" && receipt.url === operation.url && receipt.version === operation.version && receipt.outcome === "accepted")) {
         continue;
       }
+      const waiting = ledger.receipts.find((receipt) => receipt.provider === "google-indexing" && receipt.url === operation.url && receipt.version === operation.version && receipt.outcome === "retry");
+      if (waiting?.nextAttemptAt && waiting.nextAttemptAt > receivedAt) continue;
       const request: DiscoverySendRequest = {
         service: "google-indexing",
         endpoint: INDEXING_ENDPOINT,
@@ -519,13 +641,15 @@ export async function runDiscoveryCycle(options: {
       const sent = await sendWithRetry(request, options.google, sleep, maxAttempts);
       attempted += sent.attempts;
       results.push({ provider: "google-indexing", url: operation.url, status: sent.status });
-      if (sent.status >= 200 && sent.status < 300) {
+      if ((sent.status >= 200 && sent.status < 300) || shouldRetryDiscoveryStatus(sent.status)) {
         ledger = rememberReceipt(ledger, {
           provider: "google-indexing",
           url: operation.url,
           type: operation.type,
           version: operation.version,
           status: sent.status,
+          outcome: sent.status >= 200 && sent.status < 300 ? "accepted" : "retry",
+          nextAttemptAt: shouldRetryDiscoveryStatus(sent.status) ? new Date(Date.parse(receivedAt) + 2000).toISOString() : undefined,
           receivedAt,
         });
       }
@@ -535,15 +659,28 @@ export async function runDiscoveryCycle(options: {
   ledger = {
     ...ledger,
     baselined: true,
-    vacancies: plannedRecords.next.map((snapshot) => {
+    vacancies: plannedRecords.next.flatMap((snapshot) => {
       const record = pending.find((item) => item.path === snapshot.path);
-      if (!record) return snapshot;
-      if (ledger.receipts.some((receipt) => receipt.version === record.version)) return snapshot;
-      return started.vacancies.find((item) => item.slug === snapshot.slug) ?? snapshot;
+      if (!record) return [snapshot];
+      const accepted = (provider: "indexnow" | "google-indexing") =>
+        ledger.receipts.some((receipt) => receipt.provider === provider && receipt.version === record.version && receipt.outcome === "accepted");
+      const indexNowReady = !indexNowEnabled() || !options.indexNow || accepted("indexnow");
+      const googleReady = !googleIndexingEnabled() || !options.google || accepted("google-indexing");
+      if (indexNowReady && googleReady) return [snapshot];
+      const earlier = started.vacancies.find((item) => item.slug === snapshot.slug);
+      return earlier ? [earlier] : [];
+    }),
+    pages: pagePlan.next.flatMap((page) => {
+      const record = pagePlan.records.find((item) => item.path === page.path);
+      if (!record) return [page];
+      const accepted = ledger.receipts.some((receipt) => receipt.provider === "indexnow" && receipt.version === record.version && receipt.outcome === "accepted");
+      if (accepted || !indexNowEnabled() || !options.indexNow) return [page];
+      const earlier = started.pages.find((item) => item.path === page.path);
+      return earlier ? [earlier] : [];
     }),
   };
 
-  if (options.ledgerPath && (canSend || !started.baselined)) {
+  if (options.ledgerPath && canSend) {
     await writeLedger(options.ledgerPath, ledger);
   }
 
@@ -552,7 +689,7 @@ export async function runDiscoveryCycle(options: {
     ledger,
     attempted,
     results,
-    sent: results.length > 0 && results.every((result) => result.status >= 200 && result.status < 300),
+    sent: results.length > 0 && results.every((result) => result.status >= 200 && result.status < 300 && result.status !== 202),
     baselined: ledger.baselined,
   };
 }

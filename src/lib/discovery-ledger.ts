@@ -7,6 +7,8 @@ export type DiscoveryReceipt = {
   type: string;
   version: string;
   status: number;
+  outcome: "accepted" | "ownership-pending" | "retry";
+  nextAttemptAt?: string;
   receivedAt: string;
 };
 
@@ -15,16 +17,23 @@ export type VacancySnapshot = {
   path: string;
   version: string;
   state: "open" | "closed";
+  generation: number;
+};
+
+export type PageSnapshot = {
+  path: string;
+  hash: string;
 };
 
 export type DiscoveryLedger = {
   baselined: boolean;
   receipts: DiscoveryReceipt[];
   vacancies: VacancySnapshot[];
+  pages: PageSnapshot[];
 };
 
 export function emptyLedger(): DiscoveryLedger {
-  return { baselined: false, receipts: [], vacancies: [] };
+  return { baselined: false, receipts: [], vacancies: [], pages: [] };
 }
 
 export function receiptKey(receipt: Pick<DiscoveryReceipt, "provider" | "url" | "type" | "version">) {
@@ -40,8 +49,8 @@ export function hasReceipt(
 }
 
 export function rememberReceipt(ledger: DiscoveryLedger, receipt: DiscoveryReceipt): DiscoveryLedger {
-  if (hasReceipt(ledger, receipt)) return ledger;
-  return { ...ledger, receipts: [...ledger.receipts, receipt] };
+  const key = receiptKey(receipt);
+  return { ...ledger, receipts: [...ledger.receipts.filter((item) => receiptKey(item) !== key), receipt] };
 }
 
 export function rollbackReceipts(ledger: DiscoveryLedger, version: string): DiscoveryLedger {
@@ -64,8 +73,13 @@ export async function readLedger(filePath: string): Promise<DiscoveryLedger> {
     const parsed = JSON.parse(await readFile(filePath, "utf8")) as Partial<DiscoveryLedger>;
     return {
       baselined: parsed.baselined === true,
-      receipts: Array.isArray(parsed.receipts) ? parsed.receipts : [],
-      vacancies: Array.isArray(parsed.vacancies) ? parsed.vacancies : [],
+      receipts: Array.isArray(parsed.receipts)
+        ? parsed.receipts.map((receipt) => ({ ...receipt, outcome: receipt.outcome ?? "accepted" }))
+        : [],
+      vacancies: Array.isArray(parsed.vacancies)
+        ? parsed.vacancies.map((vacancy) => ({ ...vacancy, generation: vacancy.generation ?? 0 }))
+        : [],
+      pages: Array.isArray(parsed.pages) ? parsed.pages : [],
     };
   } catch (error) {
     if (error && typeof error === "object" && "code" in error && error.code === "ENOENT") {

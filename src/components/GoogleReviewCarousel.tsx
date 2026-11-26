@@ -71,6 +71,11 @@ function ReviewCard({ review }: { review: GoogleReview }) {
         <StarRating rating={review.rating} />
       </div>
       <p className="mt-4 text-sm leading-relaxed text-navy-800">{review.text}</p>
+      {review.googleMapsUri ? (
+        <a href={review.googleMapsUri} target="_blank" rel="noopener noreferrer" className="mt-4 text-xs font-medium text-brand-700 underline-offset-2 hover:underline">
+          View this review on Google
+        </a>
+      ) : null}
       {review.flagContentUri ? (
         <a href={review.flagContentUri} target="_blank" rel="noopener noreferrer" className="mt-4 text-xs font-medium text-brand-700 underline-offset-2 hover:underline">
           Report this review on Google
