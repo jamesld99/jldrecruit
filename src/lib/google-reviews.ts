@@ -1,5 +1,6 @@
 import { unstable_cache } from "next/cache";
 import { siteConfig } from "@/lib/constants";
+import { reviewFixtureEnabled } from "@/lib/enquiry";
 
 export type GoogleReview = {
   authorName: string;
@@ -27,8 +28,26 @@ export type GoogleReviewsLink = {
 };
 
 export type GoogleReviewsDisplay =
-  | { mode: "reviews"; data: GoogleReviewsData }
+  | { mode: "reviews"; data: GoogleReviewsData; fixture?: boolean }
   | { mode: "link"; link: GoogleReviewsLink };
+
+const reviewFixture: GoogleReviewsData = {
+  placeName: "JLD Recruit Ltd",
+  rating: 5,
+  totalReviews: 1,
+  reviews: [
+    {
+      authorName: "Example reviewer",
+      rating: 5,
+      text: "Synthetic review used only to check the carousel layout. This is not a customer review.",
+      relativeTime: "Layout sample",
+      publishedAt: "2026-11-26T00:00:00.000Z",
+    },
+  ],
+  mapsUrl: siteConfig.googleReviewsUrl,
+  writeReviewUrl: siteConfig.googleWriteReviewUrl,
+  syncedAt: "2026-11-26T00:00:00.000Z",
+};
 
 type PlacesReview = {
   rating?: number;
@@ -182,6 +201,10 @@ export async function getGoogleReviews(): Promise<GoogleReviewsData | null> {
 }
 
 export async function getGoogleReviewsDisplay(): Promise<GoogleReviewsDisplay | null> {
+  if (reviewFixtureEnabled()) {
+    return { mode: "reviews", data: reviewFixture, fixture: true };
+  }
+
   const reviews = await getGoogleReviews();
 
   if (reviews && reviews.reviews.length > 0) {

@@ -42,7 +42,9 @@ export function SectorCard({ sector, compact = false }: SectorCardProps) {
         }
         className="mt-5 inline-flex items-center text-sm font-semibold text-brand-600 transition-colors group-hover:text-brand-500"
       >
-        {sector.slug in sectorRecruitmentLinks ? "Learn more" : "Discuss this sector"}
+        {sector.slug in sectorRecruitmentLinks
+          ? `${sector.title} recruitment`
+          : `Discuss ${sector.title}`}
         <svg
           className="ml-1 h-4 w-4 transition-transform group-hover:translate-x-1"
           fill="none"

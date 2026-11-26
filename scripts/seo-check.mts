@@ -5,7 +5,9 @@ import { closingDateHasPassed, createFutureVacancy, getVacancies, getVacancyBySl
 import { parseSalaryRange, getJobPostingSchema, outwardPostcode } from "../src/lib/schema.ts";
 import { clearDiscoveryMemory, deliverDiscovery, discoveryRecordForExpiry, dispatchDiscovery, indexNowBody, planDiscovery, shouldRetryDiscoveryStatus } from "../src/lib/discovery.ts";
 import { closingOnForEarlyClose, closingOnForReopenedVacancy, reviewDueOn, suggestedClosingOn } from "../src/lib/vacancy-lifecycle.ts";
-import { isEnquiryMockTransport } from "../src/lib/enquiry.ts";
+import { isEnquiryMockTransport, reviewFixtureEnabled } from "../src/lib/enquiry.ts";
+import { locationPages } from "../src/lib/location-pages.ts";
+import { siteConfig } from "../src/lib/constants.ts";
 import { jobsForLocationPage } from "../src/lib/location-jobs.ts";
 import { currentLocationIsValid, isRelevantExperience } from "../src/lib/candidate-questions.ts";
 
@@ -293,12 +295,26 @@ if (repeat.attempted !== 0) {
   throw new Error("Discovery sent the same notification twice");
 }
 
+if (siteConfig.heroHeadline !== "Engineering & Automotive Recruitment Specialists") {
+  throw new Error("The homepage heading has changed");
+}
+if (locationPages.some((page) => page.overview.some((paragraph) => /has no office/i.test(paragraph)))) {
+  throw new Error("A location page still says JLD Recruit has no office there");
+}
+if (!locationPages.some((page) => page.slug === "hgv-recruitment-glasgow")) {
+  throw new Error("The Glasgow HGV page is missing");
+}
+
+process.env.REVIEWS_FIXTURE = "local";
+if (!reviewFixtureEnabled()) throw new Error("The local review fixture did not load");
+
 const savedVercelEnv = process.env.VERCEL_ENV;
 process.env.VERCEL_ENV = "production";
 process.env.ENQUIRY_TRANSPORT = "mock";
 process.env.VACANCY_EXPIRY_FIXTURE = "local";
 process.env.VACANCY_CLOCK = "1999-01-01";
 try {
+  if (reviewFixtureEnabled()) throw new Error("The review fixture loaded on a hosted deployment");
   if (isEnquiryMockTransport()) throw new Error("Mock mail was active on a hosted deployment");
   if (getVacancyBySlug(LOCAL_EXPIRY_FIXTURE_SLUG)) throw new Error("The expiry fixture loaded on a hosted deployment");
   if (londonDateString() === "1999-01-01") throw new Error("The vacancy clock overrode a hosted deployment");
@@ -318,6 +334,7 @@ try {
   delete process.env.ENQUIRY_TRANSPORT;
   delete process.env.VACANCY_EXPIRY_FIXTURE;
   delete process.env.VACANCY_CLOCK;
+  delete process.env.REVIEWS_FIXTURE;
 }
 
 console.log(`SEO checks passed: ${jobs.length} jobs, ${publishedInsights.length} published insights.`);

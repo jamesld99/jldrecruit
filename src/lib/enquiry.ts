@@ -10,6 +10,10 @@ export function isHostedDeployment() {
   return process.env.VERCEL_ENV === "production" || process.env.VERCEL_ENV === "preview";
 }
 
+export function reviewFixtureEnabled() {
+  return process.env.REVIEWS_FIXTURE === "local" && !isHostedDeployment();
+}
+
 /** Local synthetic submissions only. A hosted Vercel deployment ignores this switch. */
 export function isEnquiryMockTransport() {
   if (isHostedDeployment()) return false;

@@ -17,7 +17,7 @@ export type LocationPageContent = {
 };
 
 function locationCoverageNote(location: string): string {
-  return `${ukWideMessage} JLD Recruit has no office in ${location}. James handles the enquiry directly.`;
+  return `${ukWideMessage} If you are hiring in ${location}, you deal directly with James.`;
 }
 
 function acrossRegionPhrase(location: string, region: string) {
@@ -109,7 +109,7 @@ function buildHgvLocation(city: string, slugSuffix: string, region = "UK"): Loca
       `Permanent HGV recruitment for workshops and transport operators in ${city} and across the UK.`,
       ...(city === "Glasgow"
         ? [
-            "Employers searching for an HGV mechanic or technician in Glasgow or elsewhere in Scotland can use this page. It is not a claim of a local office. James handles the enquiry directly, as he does for England, Wales and Northern Ireland.",
+            "Employers looking for an HGV mechanic or technician in Glasgow, or elsewhere in Scotland, can brief James here. The same search covers England, Wales and Northern Ireland.",
           ]
         : []),
       locationCoverageNote(city),
@@ -350,6 +350,35 @@ export const locationPages: LocationPageContent[] = [
   buildGateLocation("Colchester", "colchester", "Essex"),
   buildVehicleTechnicianLocation("Bristol", "Avon", "bristol"),
 ];
+
+const localContext: Record<string, string> = {
+  "lift-engineer-recruitment-devon":
+    "Devon lift employers usually need service, repair or installation engineers who can cover the county and the wider South West. The national lift recruitment page explains how that search is run.",
+  "fire-security-recruitment-birmingham":
+    "Birmingham and the West Midlands have a concentration of fire, intruder, CCTV and access-control businesses. This page is the place to brief one of those vacancies, with the national fire and security page covering the wider UK.",
+  "fire-security-recruitment-london":
+    "London fire and security employers often need engineers who can work across several boroughs on installation, commissioning and service. Approved London vacancies are shown with the other current jobs.",
+  "refrigeration-recruitment-bristol":
+    "Bristol serves food retail, cold storage and commercial buildings across the South West. Refrigeration and air-conditioning employers can brief that work here, with the national refrigeration page setting out the disciplines.",
+  "refrigeration-recruitment-london":
+    "London refrigeration and HVAC hiring covers retail, hospitality, commercial plant and service routes. Use this page for a London brief and the national refrigeration page for a wider search.",
+  "refrigeration-recruitment-birmingham":
+    "Birmingham refrigeration and air-conditioning businesses recruit for planned service and installation across the West Midlands. James takes that brief directly.",
+  "gate-engineer-recruitment-london":
+    "London gate, barrier and industrial door work is usually a mix of installation, breakdown and planned service. The national gate and door page describes those disciplines.",
+  "gate-engineer-recruitment-midlands":
+    "This page is for gate, barrier and industrial door employers across the Midlands. Current vacancies are listed here when the role and the place match, and the jobs page carries the full list.",
+  "gate-engineer-recruitment-colchester":
+    "Colchester and the rest of Essex are covered as part of the national gate and door service, including employers who also work across East Anglia.",
+  "vehicle-technician-recruitment-devon":
+    "Devon garages, dealerships and workshops use this page for vehicle technicians and MOT testers. An open Devon vacancy, including one based in a Devon town such as Barnstaple, is listed here.",
+};
+
+for (const page of locationPages) {
+  const note = localContext[page.slug];
+  if (!note) continue;
+  page.overview.splice(Math.max(page.overview.length - 1, 0), 0, note);
+}
 
 export const coverageAreas = [
   // Major cities — England

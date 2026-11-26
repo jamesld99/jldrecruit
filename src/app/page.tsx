@@ -106,7 +106,10 @@ export default async function HomePage() {
       <WhyChooseSection />
 
       {googleReviewsDisplay?.mode === "reviews" ? (
-        <GoogleReviews data={googleReviewsDisplay.data} />
+        <GoogleReviews
+          data={googleReviewsDisplay.data}
+          fixture={googleReviewsDisplay.fixture}
+        />
       ) : null}
       {googleReviewsDisplay?.mode === "link" ? (
         <GoogleReviewsLinkCard

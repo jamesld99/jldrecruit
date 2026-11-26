@@ -4,7 +4,7 @@ export const siteConfig = {
   legalName: "JLD Recruit Ltd",
   tagline:
     "Specialist Recruitment for Lift Engineering, Fire & Security, Gate & Door, Refrigeration, Automotive & HGV Businesses",
-  heroHeadline: "Specialist Engineering & Automotive Recruitment",
+  heroHeadline: "Engineering & Automotive Recruitment Specialists",
   heroSubheadline:
     "JLD Recruit is a family run recruitment business. We help employers hire lift engineers, fire and security engineers, gate and door engineers, refrigeration and HVAC engineers, vehicle technicians and HGV technicians. We work across England, Scotland, Wales and Northern Ireland.",
   description:

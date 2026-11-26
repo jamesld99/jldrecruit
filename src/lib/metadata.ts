@@ -43,7 +43,7 @@ export function createMetadata({
     },
     appleWebApp: {
       capable: true,
-      title: siteConfig.shortName,
+      title: siteConfig.legalName,
       statusBarStyle: "default",
     },
     openGraph: {

@@ -12,27 +12,26 @@ function StarRating({
   const starClass = size === "sm" ? "h-4 w-4" : "h-5 w-5";
 
   return (
-    <div
-      className="flex items-center gap-0.5"
-      aria-label={`${rating} out of 5 stars`}
-    >
-      {Array.from({ length: 5 }, (_, index) => {
-        const filled = rating >= index + 1;
-        const partial = !filled && rating > index;
+    <p className="flex items-center gap-0.5">
+      <span className="sr-only">{rating} out of 5 stars</span>
+      <span className="flex items-center gap-0.5" aria-hidden="true">
+        {Array.from({ length: 5 }, (_, index) => {
+          const filled = rating >= index + 1;
+          const partial = !filled && rating > index;
 
-        return (
-          <svg
-            key={index}
-            className={`${starClass} ${filled || partial ? "text-amber-400" : "text-brand-100"}`}
-            viewBox="0 0 20 20"
-            fill="currentColor"
-            aria-hidden="true"
-          >
-            <path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z" />
-          </svg>
-        );
-      })}
-    </div>
+          return (
+            <svg
+              key={index}
+              className={`${starClass} ${filled || partial ? "text-amber-500" : "text-navy-300"}`}
+              viewBox="0 0 20 20"
+              fill="currentColor"
+            >
+              <path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z" />
+            </svg>
+          );
+        })}
+      </span>
+    </p>
   );
 }
 
@@ -61,6 +60,7 @@ function GoogleIcon({ className = "h-5 w-5" }: { className?: string }) {
 
 type GoogleReviewsProps = {
   data: GoogleReviewsData;
+  fixture?: boolean;
 };
 
 export function GoogleReviewsLinkCard({ mapsUrl, writeReviewUrl }: GoogleReviewsLink) {
@@ -71,7 +71,7 @@ export function GoogleReviewsLinkCard({ mapsUrl, writeReviewUrl }: GoogleReviews
           <SectionHeading
             eyebrow="Client Feedback"
             title="Find us on Google"
-            description="Had a good experience with JLD Recruit? We'd really appreciate a Google review — it helps other employers and candidates find us."
+            description="Google reviews from people who have used JLD Recruit are linked below. Anyone can leave their own feedback there."
           />
           <div className="mt-8 flex flex-col items-center justify-center gap-4 sm:flex-row">
             <a
@@ -98,7 +98,7 @@ export function GoogleReviewsLinkCard({ mapsUrl, writeReviewUrl }: GoogleReviews
   );
 }
 
-export function GoogleReviews({ data }: GoogleReviewsProps) {
+export function GoogleReviews({ data, fixture = false }: GoogleReviewsProps) {
   return (
     <section className="gradient-section py-20 lg:py-28" aria-labelledby="google-reviews">
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
@@ -106,7 +106,11 @@ export function GoogleReviews({ data }: GoogleReviewsProps) {
           <SectionHeading
             eyebrow="Client Feedback"
             title="Google Reviews"
-            description="Real feedback from employers and candidates who have worked with JLD Recruit Ltd."
+            description={
+              fixture
+                ? "Sample cards for checking the carousel. These are not customer reviews and do not appear on the public website."
+                : "Feedback that people have published on JLD Recruit Ltd’s Google profile."
+            }
             align="left"
           />
           <div className="flex shrink-0 flex-col items-start gap-3 rounded-2xl border border-brand-100 bg-white px-6 py-5 card-shadow sm:items-end">
@@ -116,7 +120,7 @@ export function GoogleReviews({ data }: GoogleReviewsProps) {
                 <p className="text-3xl font-bold text-navy-900">
                   {data.rating.toFixed(1)}
                 </p>
-                <p className="text-sm text-navy-500">
+                <p className="text-sm text-navy-700">
                   {data.totalReviews} Google review{data.totalReviews === 1 ? "" : "s"}
                 </p>
               </div>

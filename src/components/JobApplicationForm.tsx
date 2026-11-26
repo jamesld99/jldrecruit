@@ -7,7 +7,7 @@ import { siteConfig } from "@/lib/constants";
 import { MAX_CV_BYTES } from "@/lib/enquiry-limits";
 
 const inputClassName =
-  "w-full rounded-xl border border-brand-200 bg-white px-4 py-3 text-navy-900 transition-colors placeholder:text-navy-400 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20";
+  "w-full rounded-xl border border-brand-200 bg-white px-4 py-3 text-navy-900 transition-colors placeholder:text-navy-600 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20";
 
 const labelClassName = "mb-1.5 block text-sm font-medium text-navy-700";
 
@@ -176,7 +176,7 @@ export function JobApplicationForm({
             aria-describedby={`${cvId}-phone-hint`}
             className={inputClassName}
           />
-          <p id={`${cvId}-phone-hint`} className="mt-2 text-xs text-navy-500">
+          <p id={`${cvId}-phone-hint`} className="mt-2 text-xs text-navy-700">
             A phone number is required so James can contact you about this application.
           </p>
         </div>
@@ -198,7 +198,7 @@ export function JobApplicationForm({
           aria-describedby={`${cvId}-location-hint`}
           className={inputClassName}
         />
-        <p id={`${cvId}-location-hint`} className="mt-2 text-xs text-navy-500">
+        <p id={`${cvId}-location-hint`} className="mt-2 text-xs text-navy-700">
           This is where you live now, not where you would prefer to work.
         </p>
       </div>
@@ -243,7 +243,7 @@ export function JobApplicationForm({
           {fileName ?? "Tap to choose your CV file"}
         </label>
         {fileName ? <p className="mt-2 text-sm text-navy-700">Selected: {fileName}</p> : null}
-        <p className="mt-2 text-xs text-navy-500">
+        <p className="mt-2 text-xs text-navy-700">
           PDF or Word format (.pdf, .doc, or .docx), up to 4 MB.
         </p>
       </div>
@@ -264,7 +264,7 @@ export function JobApplicationForm({
         <label htmlFor={honeypotId}>Fax</label>
         <input id={honeypotId} name="fax_number" type="text" tabIndex={-1} autoComplete="off" defaultValue="" />
       </div>
-      <p className="text-xs leading-relaxed text-navy-500">
+      <p className="text-xs leading-relaxed text-navy-700">
         By submitting this form, you agree to our{" "}
         <Link href="/privacy-policy" className="font-medium text-brand-600 hover:underline">
           Privacy Policy
