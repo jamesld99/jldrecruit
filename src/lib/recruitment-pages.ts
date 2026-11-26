@@ -57,7 +57,7 @@ export const recruitmentPages: SeoPageContent[] = [
       "Automotive recruitment is one of our core specialisms. We understand the difference between a general mechanic and a diagnostic specialist, and we know what garages and dealerships need when hiring technical staff.",
       "Whether you need a single MOT tester for an independent garage or multiple vehicle technicians for a growing motor group, we provide proactive, personal recruitment support — not a generic job board service.",
       "We recruit permanently for garages, dealerships, fleet operators and motor groups across the UK.",
-      "From the South West — Devon, Cornwall and Dorset — to the Midlands, London and nationwide, we support employers who need reliable, skilled automotive professionals.",
+      "This page covers automotive hiring in general. Light vehicle, MOT and diagnostic roles are set out on the vehicle technician page. HGV and commercial vehicle workshops are set out on the HGV page. Those are different searches, so they stay on separate URLs.",
     ],
     whyChoose: sharedWhyChoose,
     roles: [
@@ -81,9 +81,10 @@ export const recruitmentPages: SeoPageContent[] = [
       },
     ],
     relatedLinks: [
-      { label: "Vehicle Technician Recruitment", href: "/recruitment/vehicle-technician-recruitment" },
-      { label: "Current Jobs", href: "/jobs" },
-      { label: "Devon Vehicle Technician Jobs", href: "/locations/vehicle-technician-recruitment-devon" },
+      { label: "Vehicle technician recruitment", href: "/recruitment/vehicle-technician-recruitment" },
+      { label: "HGV recruitment", href: "/recruitment/hgv-recruitment" },
+      { label: "Vehicle technician salary guide", href: "/insights/vehicle-technician-salary-guide-2026" },
+      { label: "Devon vehicle technicians", href: "/locations/vehicle-technician-recruitment-devon" },
     ],
   },
   {
@@ -131,6 +132,8 @@ export const recruitmentPages: SeoPageContent[] = [
     relatedLinks: [
       { label: "Devon", href: "/locations/vehicle-technician-recruitment-devon" },
       { label: "Cornwall", href: "/locations/vehicle-technician-recruitment-cornwall" },
+      { label: "Vehicle technician salary guide", href: "/insights/vehicle-technician-salary-guide-2026" },
+      { label: "HGV recruitment", href: "/recruitment/hgv-recruitment" },
       { label: "View Current Jobs", href: "/jobs" },
     ],
   },
@@ -154,7 +157,8 @@ export const recruitmentPages: SeoPageContent[] = [
       "JLD Recruit Ltd recruits HGV technicians and commercial vehicle mechanics for independent workshops, fleet maintenance teams and transport operators who need reliable, experienced technical staff.",
       "Our proactive sourcing approach reaches candidates who may not be actively searching — including employed technicians open to the right opportunity.",
       "We support permanent HGV recruitment UK-wide for workshops, fleet operators and transport businesses.",
-      "That coverage includes Scotland and Glasgow, as well as England, Wales and Northern Ireland. Employers looking for an HGV technician or mechanic in Scotland can use the same vacancy enquiry. There is not a separate Glasgow HGV page because the service is the same nationwide recruitment, and a thin local page would not add a different offer.",
+      "Light vehicle technician recruitment has its own page, because a garage MOT tester is a different search from an HGV workshop mechanic. Use this page for heavy goods and commercial vehicle workshops, fleets and mobile HGV work.",
+      "Scotland and Glasgow are part of the same UK service. The Glasgow HGV page explains that local search without suggesting a Glasgow office.",
     ],
     whyChoose: sharedWhyChoose,
     roles: [
@@ -168,13 +172,14 @@ export const recruitmentPages: SeoPageContent[] = [
       {
         question: "Do you recruit HGV technicians nationwide?",
         answer:
-          "Yes. We cover HGV and commercial vehicle technician recruitment across the UK including the Midlands, London, Manchester, Leeds, Birmingham, Nottingham and the South West.",
+          "Yes. We cover HGV and commercial vehicle technician recruitment across England, Scotland, Wales and Northern Ireland, including Glasgow, the Midlands, London, Manchester, Leeds, Birmingham, Nottingham and the South West.",
       },
     ],
     relatedLinks: [
-      { label: "HGV Recruitment Nottingham", href: "/locations/hgv-recruitment-nottingham" },
-      { label: "HGV Recruitment Birmingham", href: "/locations/hgv-recruitment-birmingham" },
-      { label: "Automotive Recruitment", href: "/recruitment/automotive-recruitment" },
+      { label: "HGV recruitment in Glasgow", href: "/locations/hgv-recruitment-glasgow" },
+      { label: "HGV technician salary guide", href: "/insights/hgv-technician-salary-guide-2026" },
+      { label: "Vehicle technician recruitment", href: "/recruitment/vehicle-technician-recruitment" },
+      { label: "Automotive recruitment", href: "/recruitment/automotive-recruitment" },
     ],
   },
   {
@@ -218,6 +223,7 @@ export const recruitmentPages: SeoPageContent[] = [
     relatedLinks: [
       { label: "Lift Engineer Jobs London", href: "/locations/lift-engineer-recruitment-london" },
       { label: "Lift Engineer Jobs Birmingham", href: "/locations/lift-engineer-recruitment-birmingham" },
+      { label: "Lift engineer salary guide", href: "/insights/lift-engineer-salary-guide-2026" },
       { label: "Lift Engineer Jobs Glasgow", href: "/locations/lift-engineer-recruitment-glasgow" },
       { label: "Gate & Door Recruitment", href: "/recruitment/gate-door-recruitment" },
     ],
@@ -264,6 +270,7 @@ export const recruitmentPages: SeoPageContent[] = [
       { label: "Fire & Security Jobs London", href: "/locations/fire-security-recruitment-london" },
       { label: "Fire & Security Jobs Birmingham", href: "/locations/fire-security-recruitment-birmingham" },
       { label: "Fire & Security Jobs Manchester", href: "/locations/fire-security-recruitment-manchester" },
+      { label: "How to recruit fire and security engineers", href: "/insights/how-to-recruit-fire-security-engineers" },
       { label: "Current Jobs", href: "/jobs" },
     ],
   },
@@ -307,6 +314,7 @@ export const recruitmentPages: SeoPageContent[] = [
       { label: "Refrigeration London", href: "/locations/refrigeration-recruitment-london" },
       { label: "Refrigeration Birmingham", href: "/locations/refrigeration-recruitment-birmingham" },
       { label: "Refrigeration Bristol", href: "/locations/refrigeration-recruitment-bristol" },
+      { label: "Refrigeration salary guide", href: "/insights/refrigeration-engineer-salary-guide-2026" },
       { label: "Lift Engineer Recruitment", href: "/recruitment/lift-engineer-recruitment" },
     ],
   },
@@ -348,6 +356,8 @@ export const recruitmentPages: SeoPageContent[] = [
     ],
     relatedLinks: [
       { label: "Gate Engineer Jobs London", href: "/locations/gate-engineer-recruitment-london" },
+      { label: "Gate engineer salary guide", href: "/insights/gate-engineer-salary-guide-2026" },
+      { label: "Gate recruitment in Colchester", href: "/locations/gate-engineer-recruitment-colchester" },
       { label: "Gate Engineer Jobs Midlands", href: "/locations/gate-engineer-recruitment-midlands" },
       { label: "Lift Engineer Recruitment", href: "/recruitment/lift-engineer-recruitment" },
       { label: "Fire & Security Recruitment", href: "/recruitment/fire-security-recruitment" },

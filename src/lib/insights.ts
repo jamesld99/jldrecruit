@@ -16,12 +16,12 @@ const liftEngineerSalaryGuide: InsightSection[] = [
   {
     heading: "Typical lift engineer salaries in the UK (2026)",
     body:
-      "Lift engineer pay in the UK varies by discipline — service and maintenance, repair, installation and modernisation — and by experience level. Based on permanent roles JLD Recruit Ltd handles UK-wide, the following ranges are a practical guide for employers benchmarking packages and candidates assessing offers.\n\nJunior lift engineers (typically NVQ Level 3, up to around three years' post-qualification experience) commonly sit in the £32,000 – £40,000 band for service routes. Experienced service and repair engineers with a solid safety record, strong customer-facing skills and the ability to work independently on varied equipment usually command £40,000 – £50,000. Senior engineers, installation specialists and those covering complex modernisation work often reach £45,000 – £58,000, particularly where on-call participation, overtime or manufacturer-specific training is expected.",
+      "The National Careers Service profile for a lift engineer, which also covers lift service technicians and escalator engineers, shows £22,000 a year for a starter and £45,000 a year for an experienced worker. That figure was checked on 26 November 2026. It is one national profile for installation, service and repair together. It is not a separate average for service, installation or modernisation, and it is not a London rate.\n\nRoles currently advertised by JLD Recruit sit around the experienced end of that profile, and a management role can sit above it. The London lift service and call-out advert is £42,500 to £50,000. The North Wales and North West service advert is £40,000 to £45,000. The lift installation advert covering Liverpool, Manchester and Stoke is up to £50,000. The Midlands lift service manager advert starts from £50,000. Those are individual adverts, not a national average. Overtime and call-out pay are separate from the advertised basic figure.",
   },
   {
     heading: "What drives pay differences",
     body:
-      "Several factors consistently move lift engineer salaries above or below the mid-range. Qualification level matters: NVQ Level 4 engineers and those with manufacturer training (for example Otis, KONE, Schindler or ThyssenKrupp product experience) are typically paid more because they can work on a wider portfolio with less supervision.\n\nGeography is significant. London and the South East generally sit at the top of UK lift engineering pay, with premiums of roughly 5–10% over comparable roles in the Midlands, North and South West for the same experience level. On-call rotas, out-of-hours cover and overtime availability also push total earnings higher — many live job listings advertise a base salary plus structured overtime rather than a single flat figure.\n\nCompany size and contract type influence packages too. Independent lift companies and family-run businesses may offer slightly lower base salaries but stronger route stability and local working patterns, while national contractors and major building services groups often pay more for engineers willing to travel or cover larger territories.",
+      "Pay moves with the actual work. A service engineer on a planned route is not paid on the same basis as an installation or modernisation engineer, and a service manager is a different job again. Manufacturer training can widen the equipment someone can cover, but there is no single published premium for a named manufacturer.\n\nThe National Careers Service also says lift engineers may work evenings, weekends and bank holidays, typically 40 to 45 hours a week. Call-out and overtime should be described separately from basic pay. Geography matters, but this guide does not claim a percentage difference between London and other regions, because the national profile does not publish one.",
   },
   {
     heading: "Service vs installation vs modernisation",
@@ -31,7 +31,7 @@ const liftEngineerSalaryGuide: InsightSection[] = [
   {
     heading: "How to use this guide",
     body:
-      "These figures reflect permanent packages for employed lift engineers in 2026, based on market activity across roles JLD Recruit Ltd recruits for UK-wide. They are guides, not guarantees — individual offers depend on the employer, location, equipment mix and candidate profile.\n\nIf you are hiring a lift engineer and need help sourcing NVQ-qualified candidates who are not actively applying online, JLD Recruit Ltd provides permanent recruitment with proactive headhunting and direct access to James throughout the process. Submit your vacancy details via our contact page or browse current lift engineering opportunities on our jobs board.",
+      "Use the National Careers Service profile as the national background, then compare it with the actual service, installation or management role. The current JLD Recruit adverts above are examples, not a promise of what every employer pays.\n\nIf you are hiring, send the area, the type of lift work and the salary through the contact form. Current lift vacancies are on the jobs page, and the reasons these roles take time are explained in the lift recruitment article.",
   },
 ];
 
@@ -39,7 +39,7 @@ const fireSecuritySalaryGuide: InsightSection[] = [
   {
     heading: "Typical fire & security engineer salaries in the UK (2026)",
     body:
-      "Fire and security engineering covers fire alarm installation and commissioning, intruder alarms, CCTV, access control and integrated security systems. Salaries vary by specialism and whether the role is maintenance-led or project-based.\n\nEntry-level and junior engineers with basic installation experience and a willingness to learn system programming typically earn £28,000 – £34,000. Experienced installation and commissioning engineers — those confident working from drawings, programming panels, fault finding on IP and traditional systems, and handing over to clients — commonly sit in the £34,000 – £42,000 range. This aligns with live permanent roles JLD Recruit Ltd has recruited for in 2026, including fire and security commissioning positions in the South West advertised at £34,000 – £42,000.\n\nSenior engineers, lead installers and those with strong manufacturer experience (Hikvision, Paxton, Texecom, Gent, Morley or Advanced panels, for example) can reach £40,000 – £48,000, particularly in areas with strong commercial and industrial demand.",
+      "The National Careers Service profile for a security systems installer, which includes fire alarms, intruder alarms, CCTV and access control, shows £24,000 a year for a starter and £45,000 a year for an experienced worker. That figure was checked on 26 November 2026. A fire safety engineer is a different National Careers Service profile, concerned with building design and fire strategy, and its £26,000 to £70,000 range must not be used as the pay for a fire alarm or security installation engineer.\n\nCurrent JLD Recruit adverts show how wide a real brief can be. Barnstaple is advertised at £34,000 to £42,000. Liverpool is £28,000 to £36,000. Manchester is £40,000 to £50,000. Hale is up to £45,000. Castleford starts from £36,000. These are individual vacancies, not a national average. On-call or standby pay, where a role has it, is separate from the basic salary.",
   },
   {
     heading: "What affects fire & security pay",
@@ -54,7 +54,7 @@ const fireSecuritySalaryGuide: InsightSection[] = [
   {
     heading: "Next steps for employers and candidates",
     body:
-      "If you are benchmarking a fire and security engineer salary for a new permanent hire, use the experienced band (£34,000 – £42,000) as a starting point for a competent installation or commissioning engineer outside London, adjusting upward for seniority, travel or specialist systems experience.\n\nJLD Recruit Ltd recruits fire alarm engineers, security engineers, CCTV installers and access control engineers UK-wide on a permanent-only basis. View current vacancies on our jobs page or submit a vacancy enquiry to speak directly with James about sourcing engineers through proactive headhunting rather than waiting for applications.",
+      "Use the National Careers Service range as background, then price the actual mix of systems, travel and call-out. Do not treat one South West advert as the UK rate.\n\nJLD Recruit Ltd recruits fire alarm, intruder, CCTV and access control engineers on a permanent basis. The practical hiring notes are on the fire and security recruitment guide. Current vacancies are on the jobs page, and employers can send a brief through the contact form.",
   },
 ];
 
@@ -62,7 +62,7 @@ const vehicleTechnicianSalaryGuide: InsightSection[] = [
   {
     heading: "Typical vehicle technician salaries in the UK (2026)",
     body:
-      "Vehicle technician and MOT tester pay varies by workshop type, brand specialist vs independent, diagnostic capability and location. Based on permanent roles JLD Recruit Ltd actively recruits for, the following ranges reflect real market packages in 2026.\n\nGeneral vehicle technicians at independent garages and motor groups commonly earn £30,000 – £40,000. Live examples include a motor vehicle technician role in Bournemouth at £33,000 – £40,000 for an established independent garage, and multiple MOT tester / technician opportunities in Devon and Cornwall advertised at £30,000 – £50,000 depending on experience and MOT licence status.\n\nPrestige and specialist workshops pay more for strong diagnostic ability and brand experience. A prestige vehicle technician role in Macclesfield was recently recruited at £32,000 – £44,000, reflecting the premium for quality workmanship on higher-value vehicles. Senior technicians, master technicians and diagnostic specialists at main dealers or large groups can exceed £45,000, particularly where productivity bonuses or manufacturer training pathways are included.",
+      "The National Careers Service profile for a motor mechanic, which uses light vehicle technician as an alternative title, shows £22,000 a year for a starter and £42,000 a year for an experienced worker. That figure was checked on 26 November 2026. Careers Wales shows a separate vehicle technician guide of £24,000 starting to £34,000 experienced. Neither figure is an MOT tester average, a prestige workshop average, or a bonus.\n\nCurrent JLD Recruit adverts are higher or wider than the starter figure. Bournemouth is £33,000 to £40,000. Ilkeston is £32,000 to £38,000. Poulton-le-Fylde is £34,000 to £40,000. The Barnstaple and Torquay MOT adverts are £30,000 to £50,000. Southampton is advertised at £41,440. The filled Macclesfield advert, which is no longer open, was published at £32,000 to £44,000. That is the advertised range, not confirmation of a placement or a final salary. Productivity bonuses and overtime are separate from these basic figures.",
   },
   {
     heading: "MOT testers, diagnostics and workshop seniority",
@@ -104,17 +104,76 @@ export const insightArticles: InsightArticle[] = [
     slug: "refrigeration-engineer-salary-guide-2026",
     title: "Refrigeration Engineer Salary Guide 2026",
     description:
-      "Planned guide to refrigeration, HVAC and air conditioning engineer salaries across the UK.",
+      "How UK refrigeration, air conditioning and HVAC pay is published, and how to separate basic pay from call-out.",
     category: "Salary Guide",
-    planned: true,
+    planned: false,
+    sections: [
+      {
+        heading: "The published UK ranges are not one job",
+        body:
+          "The National Careers Service profile for a refrigeration and air-conditioning installer, which also uses air-conditioning engineer and HVAC engineer as alternative titles, shows £25,000 a year for a starter and £45,000 a year for an experienced worker. That figure was checked on 26 November 2026. It covers fitting, servicing and repair of cooling systems in buildings, storage and transport.\n\nCareers Wales publishes a separate refrigeration engineer guide of £28,000 starting to £37,000 experienced. That is Wales guidance for a full-time week, not an England average and not a London rate. Commercial refrigeration service, air conditioning service and wider HVAC work still need to be recruited as the job they actually are.",
+      },
+      {
+        heading: "Qualifications, travel and call-out",
+        body:
+          "The National Careers Service says a valid F-gas certificate is required if the work uses fluorinated greenhouse gases. It also lists a Level 3 refrigeration, air conditioning and heat pump apprenticeship among the training routes. Do not ask for that certificate when the role does not handle those gases.\n\nTypical hours on the same profile are 40 to 48 a week, and the work can include an on-call rota. Call-out, travel and allowances should be written separately from basic pay. A national starter-to-experienced range does not include those extras.",
+      },
+      {
+        heading: "What a current advert shows",
+        body:
+          "JLD Recruit is currently advertising an air conditioning service engineer role in Cambridge at £40,000 to £50,000. That is one permanent service advert. It is not a national refrigeration average, and it should not be used as the pay for a different type of plant or a different area.\n\nIf you are hiring, describe the equipment, the area and whether there is call-out, then use the employer form. The refrigeration recruitment page explains the distinctions we recruit for.",
+      },
+    ],
   },
   {
     slug: "gate-engineer-salary-guide-2026",
     title: "Gate Engineer Salary Guide 2026",
     description:
-      "Planned guide to gate, automatic door and industrial door engineer salaries.",
+      "How automatic door, gate and industrial door pay differs, and which UK figure can be cited.",
     category: "Salary Guide",
-    planned: true,
+    planned: false,
+    sections: [
+      {
+        heading: "There is no single official gate engineer average",
+        body:
+          "The National Careers Service does not publish a gate engineer, industrial door engineer or roller shutter salary profile. The closest official occupation found on 26 November 2026 is the Skills England standard for a powered pedestrian door installer and service engineer. Its occupational map shows £36,225 a year. The map was exported on 9 October 2026. That occupation covers automatic sliding, swing, folding, balanced and revolving pedestrian doors. It is not a starter-to-experienced range, and it is not the pay for vehicle gates, barriers or industrial roller shutters.",
+      },
+      {
+        heading: "Installation and service are different offers",
+        body:
+          "An installer who measures openings, fits drives and commissions a new door is doing different work from a service engineer who repairs faults on an existing gate or shutter. Travel, groundworks and call-out change the package again. Overtime and call-out should stay out of the basic salary. A pedestrian door figure should not be copied onto a gate or industrial door advert.",
+      },
+      {
+        heading: "Current advertised examples",
+        body:
+          "These are current JLD Recruit adverts, not a market average. Great Brickhill gate installation and groundworks starts from £30,000. Milton Keynes automated gate installation starts from £40,000. Castleford automated gate and barrier work starts from £40,000. Royston automated gate service is £38,000 to £42,000. The senior industrial door engineer in Milton Keynes is £40,000 to £50,000. Stockton industrial door and roller shutter work is advertised at £20 per hour. The hourly role is not an annual salary and has not been converted into one.\n\nEmployers can send the real brief through the contact form. The gate and door recruitment page sets out the disciplines we cover.",
+      },
+    ],
+  },
+  {
+    slug: "hgv-technician-salary-guide-2026",
+    title: "HGV Technician Salary Guide 2026",
+    description:
+      "The official UK range for heavy vehicle technicians, and how it differs from a workshop advert.",
+    category: "Salary Guide",
+    planned: false,
+    sections: [
+      {
+        heading: "The official heavy vehicle range",
+        body:
+          "The National Careers Service profile for a heavy vehicle technician, which uses HGV mechanic and LGV technician as alternative titles, shows £26,000 a year for a starter and £55,000 a year for an experienced worker. That figure was checked on 26 November 2026. The profile covers lorries, trailers, transporters, forklifts, buses and coaches. It is not a rate for every workshop, and it is not a Scotland-only or Glasgow-only figure. Typical hours are 40 to 50 a week, including days, nights or weekends on a rota. Some jobs may need an HGV driving licence. That requirement should be stated only when the role needs it.",
+      },
+      {
+        heading: "Basic pay, overtime and a current advert",
+        body:
+          "JLD Recruit is advertising an HGV mechanic and technician role in Tipton at £40,000 to £50,000. That sits inside the experienced part of the national profile. It is one West Midlands workshop advert, not the UK average and not a Glasgow rate. The Preston advert is described as approximately £24.60 per hour depending on experience, so it is not used here as a confirmed basic rate.\n\nOvertime, weekend work and a bonus are separate from the basic salary. Do not add them into the advertised figure unless the employer has confirmed that they are part of basic pay.",
+      },
+      {
+        heading: "Scotland and the rest of the UK",
+        body:
+          "Employers looking for an HGV technician in Glasgow or elsewhere in Scotland use the same recruitment service as England, Wales and Northern Ireland. There is a Glasgow HGV page for that search. It does not claim a local office or a different Scottish pay scale, because no separate official Scottish workshop average was found for this guide.\n\nSend the workshop, fleet or mobile brief through the employer form, or start from the HGV recruitment page.",
+      },
+    ],
   },
   {
     slug: "vehicle-technician-salary-guide-2026",

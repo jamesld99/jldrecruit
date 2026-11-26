@@ -8,6 +8,14 @@ type ParsedSalary =
   | { kind: "min"; value: number }
   | { kind: "max"; value: number };
 
+/** An outward postcode only. A full postcode, street or inward code is rejected. */
+export function outwardPostcode(value: string | undefined) {
+  if (!value) return undefined;
+  const compact = value.toUpperCase().replace(/\s+/g, "");
+  if (!/^[A-Z]{1,2}\d[A-Z\d]?$/.test(compact)) return undefined;
+  return compact;
+}
+
 export function parseSalaryRange(salary: string): ParsedSalary | null {
   const minimumMarker = /(?:£\s*\d[\d,]*(?:\.\d+)?\s*\+)|\bfrom\b/i.test(salary);
   const cleaned = salary.replace(/plus overtime/gi, "").replace(/\+/g, "").trim();

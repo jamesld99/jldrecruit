@@ -87,12 +87,12 @@ function buildVehicleTechnicianLocation(
   };
 }
 
-function buildHgvLocation(city: string, slugSuffix: string): LocationPageContent {
+function buildHgvLocation(city: string, slugSuffix: string, region = "UK"): LocationPageContent {
   return {
     slug: `hgv-recruitment-${slugSuffix}`,
     role: "HGV Technician",
     location: city,
-    region: "UK",
+    region,
     metaTitle: `HGV Technician Recruitment ${city}`,
     metaDescription: `HGV and commercial vehicle technician recruitment in ${city}. Fleet maintenance engineers, trailer technicians and workshop mechanics across the UK.`,
     keywords: [
@@ -107,6 +107,11 @@ function buildHgvLocation(city: string, slugSuffix: string): LocationPageContent
       `JLD Recruit Ltd recruits HGV technicians, commercial vehicle mechanics and fleet maintenance engineers for workshops and transport operators in ${city} and across the UK.`,
       `Our proactive headhunting approach reaches employed technicians who may be open to the right opportunity — particularly valuable for hard-to-fill fleet and workshop roles.`,
       `Permanent HGV recruitment for workshops and transport operators in ${city} and across the UK.`,
+      ...(city === "Glasgow"
+        ? [
+            "Employers searching for an HGV mechanic or technician in Glasgow or elsewhere in Scotland can use this page. It is not a claim of a local office. James handles the enquiry directly, as he does for England, Wales and Northern Ireland.",
+          ]
+        : []),
       locationCoverageNote(city),
     ],
     roles: [
@@ -123,6 +128,7 @@ function buildHgvLocation(city: string, slugSuffix: string): LocationPageContent
     ],
     relatedLinks: [
       { label: "HGV Recruitment", href: "/recruitment/hgv-recruitment" },
+      { label: "HGV technician salary guide", href: "/insights/hgv-technician-salary-guide-2026" },
       { label: "Current Jobs", href: "/jobs" },
     ],
   };
@@ -318,6 +324,7 @@ export const locationPages: LocationPageContent[] = [
   buildHgvLocation("Leeds", "leeds"),
   buildHgvLocation("London", "london"),
   buildHgvLocation("Devon", "devon"),
+  buildHgvLocation("Glasgow", "glasgow", "Scotland"),
   buildLiftLocation("London", "london"),
   buildLiftLocation("Birmingham", "birmingham"),
   buildLiftLocation("Manchester", "manchester"),

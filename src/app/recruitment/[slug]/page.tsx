@@ -4,6 +4,8 @@ import {
   createSeoMetadata,
   type SeoLandingContent,
 } from "@/components/SeoLandingPage";
+import { getJobs } from "@/lib/jobs";
+import { jobsForRecruitmentPage } from "@/lib/location-jobs";
 import {
   getRecruitmentPage,
   recruitmentPages,
@@ -38,10 +40,16 @@ export default async function RecruitmentPage({ params }: Props) {
 
   if (!page) notFound();
 
+  const matches = jobsForRecruitmentPage(page.slug, await getJobs()).slice(0, 6);
   const content: SeoLandingContent = {
     ...page,
     pagePath: `/recruitment/${page.slug}`,
     breadcrumbParent: { name: "Sectors", url: "/sectors" },
+    currentVacancies: matches.map((job) => ({
+      title: job.title,
+      href: `/jobs/${job.slug}`,
+      meta: [job.location, job.salary].filter(Boolean).join(" · "),
+    })),
   };
 
   return <SeoLandingPage content={content} />;

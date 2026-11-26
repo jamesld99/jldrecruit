@@ -9,7 +9,7 @@ import { getBreadcrumbSchema, getWebPageSchema } from "@/lib/schema";
 export const metadata = createMetadata({
   title: "Recruitment Insights",
   description:
-    "Recruitment insights and salary guides for lift engineering, fire & security, gate & door, refrigeration and automotive sectors. UK-wide engineering recruitment resources from JLD Recruit Ltd.",
+    "Salary guides and hiring notes for lift engineering, fire and security, gates and doors, refrigeration, vehicle technicians and HGV technicians.",
   path: "/insights",
   keywords: [
     "lift engineer salary",

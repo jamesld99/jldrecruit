@@ -1,8 +1,11 @@
 import { getJobs } from "../src/lib/jobs.ts";
 import { getPublishedInsightArticles } from "../src/lib/insights.ts";
 import { closingDateHasPassed, londonDateString } from "../src/lib/vacancies.ts";
-import { parseSalaryRange, getJobPostingSchema } from "../src/lib/schema.ts";
-import { planDiscovery } from "../src/lib/discovery.ts";
+import { parseSalaryRange, getJobPostingSchema, outwardPostcode } from "../src/lib/schema.ts";
+import { deliverDiscovery, planDiscovery, shouldRetryDiscoveryStatus } from "../src/lib/discovery.ts";
+import { suggestedClosingOn } from "../src/lib/vacancy-lifecycle.ts";
+import { jobsForLocationPage } from "../src/lib/location-jobs.ts";
+import { currentLocationIsValid, isRelevantExperience } from "../src/lib/candidate-questions.ts";
 
 const jobs = await getJobs();
 const slugs = jobs.map((job) => job.slug);
@@ -88,24 +91,72 @@ for (const slug of [
 for (const slug of [
   "refrigeration-engineer-salary-guide-2026",
   "gate-engineer-salary-guide-2026",
+  "hgv-technician-salary-guide-2026",
 ]) {
-  if (publishedInsights.includes(slug)) {
-    throw new Error(`${slug} must stay unpublished until pay figures are verified`);
+  if (!publishedInsights.includes(slug)) {
+    throw new Error(`${slug} should be published`);
   }
 }
 
-const plan = planDiscovery([
-  { path: "/jobs/lift-service-manager-midlands", kind: "job", action: "updated" },
-  { path: "/insights/why-lift-engineers-are-difficult-to-recruit", kind: "page", action: "updated" },
-]);
+if (suggestedClosingOn("2026-11-12") !== "2027-03-12") {
+  throw new Error("A 120-day closing suggestion is wrong");
+}
+if (jobs.some((job) => job.closingDate)) {
+  throw new Error("Existing vacancies must not receive an automatic closing date");
+}
 
-if (plan.mode !== "disabled" || plan.sent !== false) {
-  throw new Error("Discovery sending must stay disabled");
+if (outwardPostcode("PL5") !== "PL5" || outwardPostcode("PL1 1AA") !== undefined) {
+  throw new Error("Outward postcode handling is unsafe");
 }
-if (plan.indexingApi.length !== 1 || plan.indexNow.length !== 2) {
-  throw new Error("Discovery plan did not separate jobs from ordinary pages");
+
+const devonJobs = jobsForLocationPage(
+  { role: "Vehicle Technician", location: "Devon", region: "the South West" },
+  jobs
+);
+if (!devonJobs.some((job) => job.slug === "vehicle-technician-mot-barnstaple")) {
+  throw new Error("Devon should link to the Barnstaple vehicle vacancy");
 }
-if (plan.indexNow.some((url) => !url.startsWith("https://www.jldrecruit.co.uk/"))) {
+
+const plan = planDiscovery(
+  [
+    {
+      path: "/jobs/lift-service-manager-midlands",
+      kind: "job",
+      action: "updated",
+      version: "open",
+    },
+    {
+      path: "/jobs/lift-service-manager-midlands",
+      kind: "job",
+      action: "updated",
+      version: "open",
+    },
+    {
+      path: "/insights/hgv-technician-salary-guide-2026",
+      kind: "page",
+      action: "updated",
+      version: "published",
+    },
+  ],
+  {
+    "/jobs/lift-service-manager-midlands": { status: 200, noindex: false, hasJobPosting: true },
+  }
+);
+if (plan.sent !== false || plan.mode !== "disabled" || plan.indexingApi.length !== 1) {
+  throw new Error("Discovery must stay disabled and deduped");
+}
+if ((await deliverDiscovery()).attempted !== 0) {
+  throw new Error("Discovery delivery attempted a send");
+}
+if (!shouldRetryDiscoveryStatus(429) || shouldRetryDiscoveryStatus(200)) {
+  throw new Error("Retry policy is wrong");
+}
+
+if (!currentLocationIsValid("Plymouth") || currentLocationIsValid("Not applicable") || !isRelevantExperience("3 to 5 years")) {
+  throw new Error("Candidate location or experience validation changed");
+}
+
+if (plan.indexNow.urlList.some((url) => !url.startsWith("https://www.jldrecruit.co.uk/"))) {
   throw new Error("Discovery plan included a non-canonical URL");
 }
 

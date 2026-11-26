@@ -23,6 +23,7 @@ export type SeoLandingContent = {
   breadcrumbParent?: { name: string; url: string };
   pagePath: string;
   absoluteTitle?: boolean;
+  currentVacancies?: { title: string; href: string; meta: string }[];
 };
 
 export function createSeoMetadata(content: SeoLandingContent) {
@@ -129,6 +130,24 @@ export function SeoLandingPage({ content }: { content: SeoLandingContent }) {
           </div>
         </section>
       )}
+
+      {content.currentVacancies && content.currentVacancies.length > 0 ? (
+        <section className="pb-4">
+          <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+            <h2 className="text-lg font-bold text-navy-900">Current vacancies</h2>
+            <ul className="mt-4 space-y-3">
+              {content.currentVacancies.map((vacancy) => (
+                <li key={vacancy.href}>
+                  <Link href={vacancy.href} className="font-medium text-brand-700 hover:text-brand-500">
+                    {vacancy.title}
+                  </Link>
+                  <p className="text-sm text-navy-600">{vacancy.meta}</p>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </section>
+      ) : null}
 
       {content.relatedLinks.length > 0 && (
         <section className="py-16">
