@@ -357,9 +357,9 @@ const pageFocus: Record<string, string> = {
   "vehicle-technician-recruitment-cornwall":
     "Cornwall workshops sit west of the Tamar. A technician vacancy based in Plymouth is a Devon job and is not listed here as Cornwall work. Use this page for a Cornwall garage, MOT bay or dealership brief.",
   "vehicle-technician-recruitment-plymouth":
-    "Plymouth is the city workshop search, covering garages and dealerships in the city and on the Devon side of the Tamar. Exeter, Torquay and Barnstaple are different journeys and keep their own pages.",
+    "Plymouth is the city workshop search, covering garages and dealerships in the city and on the Devon side of the Tamar. A role based in Exeter, Torquay or Barnstaple is not a Plymouth job. If it is shown here, it is a nearby vacancy and keeps its own workplace.",
   "vehicle-technician-recruitment-exeter":
-    "Exeter is the county-city search for mid and east Devon workshops. It is not the Plymouth city page and it is not the north Devon coast. A vacancy has to be based in Exeter to be described as an Exeter job.",
+    "Exeter is the county-city search for mid and east Devon workshops. A role based in Exeter is the Exeter vacancy. A role based in Plymouth, Torquay or Barnstaple may be shown as nearby and keeps the town named on the advert.",
   "vehicle-technician-recruitment-torquay":
     "Torquay means a Torbay workshop on the south Devon coast. Barnstaple is north Devon. An open role based in one of those towns is not presented as a job in the other.",
   "vehicle-technician-recruitment-barnstaple":
@@ -381,7 +381,7 @@ const pageFocus: Record<string, string> = {
   "hgv-recruitment-london":
     "London is the page for permanent HGV technicians based at London depots and workshops. A Midlands workshop vacancy stays on the Midlands page. This is not a search for HGV drivers.",
   "hgv-recruitment-devon":
-    "Devon is the South West page for permanent HGV technicians and commercial workshops. Glasgow is the Scotland page. A vacancy is listed here only when the workshop is in Devon.",
+    "Devon is the South West page for permanent HGV technicians and commercial workshops. A workshop outside Devon is not described as a Devon depot. Glasgow is the Scotland page.",
   "hgv-recruitment-glasgow":
     "Glasgow is the Scotland page for permanent HGV technicians and fleet workshops. Employers elsewhere in Scotland can brief James here. The same UK service covers England, Wales and Northern Ireland, and it does not recruit HGV drivers.",
   "lift-engineer-recruitment-london":
@@ -423,7 +423,7 @@ const pageFocus: Record<string, string> = {
   "refrigeration-recruitment-bristol":
     "Bristol is the page for refrigeration and air-conditioning employers serving the city, including food retail and cold storage based there. The South West regional page is for a brief wider than the city.",
   "refrigeration-recruitment-south-west":
-    "The South West page is for a refrigeration or HVAC brief that is wider than one city. A vacancy based in Bristol stays on the Bristol page and is not renamed as a regional job.",
+    "The South West page is for a refrigeration or HVAC brief that is wider than one city. A vacancy based in Bristol can also appear on the Bristol page. Here it keeps Bristol as its workplace rather than being renamed as a regional job.",
   "gate-engineer-recruitment-london":
     "London is the page for gate, barrier, automatic door and industrial door installation, breakdown and planned service based in London. A pedestrian-door salary figure is not the pay for this work.",
   "gate-engineer-recruitment-midlands":
@@ -439,7 +439,7 @@ for (const page of locationPages) {
   }
   page.overview = [
     focus,
-    `A vacancy is included on this page only when its workplace matches ${page.location}. A role based in another town stays on that vacancy and, where a page exists, on that town's own page.`,
+    `Roles based in ${page.location} are shown as vacancies in this area. A role based in another town may be shown separately as a nearby vacancy, and it keeps the workplace named on the advert.`,
     locationCoverageNote(page.location),
   ];
   if (!page.relatedLinks.some((link) => link.href === "/uk-coverage")) {

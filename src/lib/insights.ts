@@ -29,7 +29,7 @@ const liftEngineerSalaryGuide: InsightSection[] = [
   {
     heading: "Service vs installation vs modernisation",
     body:
-      "Service engineers — maintaining planned routes, carrying out LOLER-related inspections and handling reactive breakdowns — form the largest part of the lift recruitment market. Pay is usually steady, with clear progression from trainee through to senior route engineer.\n\nInstallation engineers tend to earn more when projects are complex or travel-heavy, because the role demands tighter programme management, greater technical risk and longer hours during commissioning phases. Modernisation engineers, who upgrade ageing lift systems to current standards, often sit at the upper end of experienced pay bands because the work combines diagnostics, electrical knowledge and client-facing project delivery.\n\nEmployers struggling to fill lift roles should be realistic about where their vacancy sits on this spectrum. A hard-to-fill installation engineer in a high-cost area will need a package at the top of the market — not a service-engineer salary with installation responsibilities attached.",
+      "Service work, installation and modernisation are different briefs. A service engineer maintaining a planned route and attending breakdowns is not doing the same job as an installation or modernisation engineer. The Health and Safety Executive distinguishes a statutory thorough examination from routine servicing and maintenance. This guide does not treat one as the other, and it does not claim a share of the recruitment market or a fixed pay premium for any of these roles.\n\nEmployers struggling to fill lift roles should be realistic about where their vacancy sits on this spectrum. A hard-to-fill installation engineer in a high-cost area will need a package at the top of the market — not a service-engineer salary with installation responsibilities attached.",
   },
   {
     heading: "How to use this guide",
@@ -47,7 +47,7 @@ const fireSecuritySalaryGuide: InsightSection[] = [
   {
     heading: "What affects fire & security pay",
     body:
-      "Certifications and standards knowledge have a direct impact on salary. Engineers who understand relevant British Standards (including BS 5839 for fire detection and alarm systems) and who hold beneficial qualifications such as FIA units, ECS cards or CSCS where site access requires them, are easier to place and command stronger packages.\n\nRegion matters. London, the South East and major city conurbations typically pay more than rural or coastal markets, though skilled engineers in Devon, Cornwall and smaller counties are still in demand where local installers are growing and cannot rely on applicants alone.\n\nThe split between maintenance and installation also affects pay. Maintenance engineers on structured routes may trade slightly lower base salaries for predictable hours, while installation and commissioning roles often include travel, project bonuses or overtime that increases total earnings. Security-cleared or vetted roles — common on commercial, education and public-sector sites — can also carry a premium because the candidate pool is narrower.",
+      "Certifications and standards knowledge have a direct impact on salary. Engineers who understand relevant British Standards (including BS 5839 for fire detection and alarm systems) and who hold beneficial qualifications such as FIA units, ECS cards or CSCS where site access requires them, are easier to place and command stronger packages.\n\nThe national profiles do not publish a regional percentage. A package in one city can differ from another, but this guide does not state a London or South East premium.\n\nThe split between maintenance and installation also affects pay. Maintenance engineers on structured routes may trade slightly lower base salaries for predictable hours, while installation and commissioning roles often include travel, project bonuses or overtime that increases total earnings. Security-cleared or vetted roles — common on commercial, education and public-sector sites — can also carry a premium because the candidate pool is narrower.",
   },
   {
     heading: "CCTV, access control and intruder alarms",
@@ -65,7 +65,7 @@ const vehicleTechnicianSalaryGuide: InsightSection[] = [
   {
     heading: "Typical vehicle technician salaries in the UK (2026)",
     body:
-      "The National Careers Service profile for a motor mechanic, which uses light vehicle technician as an alternative title, shows £22,000 a year for a starter and £42,000 a year for an experienced worker. That figure was checked on 26 November 2026. A separate Careers Wales figure is not quoted here because it has not been rechecked against the current Careers Wales page. The National Careers Service figure is not an MOT tester average, a prestige workshop average, or a bonus.\n\nCurrent JLD Recruit adverts are higher or wider than the starter figure. Bournemouth is £32,000 to £40,000. Ilkeston is £32,000 to £38,000. Poulton-le-Fylde is £34,000 to £40,000. The Barnstaple and Torquay MOT adverts are £30,000 to £50,000. Southampton is advertised at £41,440. The filled Macclesfield advert, which is no longer open, was published at £32,000 to £44,000. That is the advertised range, not confirmation of a placement or a final salary. Productivity bonuses and overtime are separate from these basic figures.",
+      "The National Careers Service profile for a motor mechanic, which uses light vehicle technician as an alternative title, shows £22,000 a year for a starter and £42,000 a year for an experienced worker. That figure was checked on 26 November 2026. The National Careers Service figure is not an MOT tester average, a prestige workshop average, or a bonus.\n\nCurrent JLD Recruit adverts are higher or wider than the starter figure. Bournemouth is £32,000 to £40,000. Ilkeston is £32,000 to £38,000. Poulton-le-Fylde is £34,000 to £40,000. The Barnstaple and Torquay MOT adverts are £30,000 to £50,000. Southampton is advertised at £41,440. The filled Macclesfield advert, which is no longer open, was published at £32,000 to £44,000. That is the advertised range, not confirmation of a placement or a final salary. Productivity bonuses and overtime are separate from these basic figures.",
   },
   {
     heading: "MOT testers, diagnostics and workshop seniority",
@@ -114,7 +114,7 @@ const insightArticleRecords: InsightArticle[] = [
       {
         heading: "The published UK ranges are not one job",
         body:
-          "The National Careers Service profile for a refrigeration and air-conditioning installer, which also uses air-conditioning engineer and HVAC engineer as alternative titles, shows £25,000 a year for a starter and £45,000 a year for an experienced worker. That figure was checked on 26 November 2026. It covers fitting, servicing and repair of cooling systems in buildings, storage and transport.\n\nA separate Welsh salary range is not quoted here because it has not been rechecked against the current Careers Wales page. Commercial refrigeration service, air conditioning service and wider HVAC work still need to be recruited as the job they actually are.",
+          "The National Careers Service profile for a refrigeration and air-conditioning installer, which also uses air-conditioning engineer and HVAC engineer as alternative titles, shows £25,000 a year for a starter and £45,000 a year for an experienced worker. That figure was checked on 26 November 2026. It covers fitting, servicing and repair of cooling systems in buildings, storage and transport.\n\nCommercial refrigeration service, air conditioning service and wider HVAC work still need to be recruited as the job they actually are. A Welsh salary range is not quoted because it is not part of the National Careers Service profile used here.",
       },
       {
         heading: "Qualifications, travel and call-out",
@@ -139,7 +139,7 @@ const insightArticleRecords: InsightArticle[] = [
       {
         heading: "There is no single official gate engineer average",
         body:
-          "The National Careers Service does not publish a gate engineer, industrial door engineer or roller shutter salary profile. The closest official occupation found on 26 November 2026 is the Skills England standard for a powered pedestrian door installer and service engineer. Its occupational map shows £36,225 a year. The map was exported on 9 October 2026. That occupation covers automatic sliding, swing, folding, balanced and revolving pedestrian doors. It is not a starter-to-experienced range, and it is not the pay for vehicle gates, barriers or industrial roller shutters.",
+          "The National Careers Service does not publish a gate engineer, industrial door engineer or roller shutter salary profile. The Skills England occupation OCC0373, checked on 26 November 2026, is a powered pedestrian door installer and service engineer. Its occupational map shows a median of £39,236 a year. That figure covers automatic sliding, swing, folding, balanced and revolving pedestrian doors. It is not a starter-to-experienced range, and it is not the pay for vehicle gates, barriers or industrial roller shutters.",
       },
       {
         heading: "Installation and service are different offers",
@@ -266,9 +266,13 @@ const insightArticleRecords: InsightArticle[] = [
 
 const insightSupport: Record<string, Pick<InsightArticle, "references" | "relatedLinks" | "sourceScope">> = {
   "lift-engineer-salary-guide-2026": {
-    references: [{ label: "National Careers Service: Lift engineer", href: "https://nationalcareers.service.gov.uk/job-profiles/lift-engineer" }],
+    references: [
+      { label: "National Careers Service: Lift engineer", href: "https://nationalcareers.service.gov.uk/job-profiles/lift-engineer" },
+      { label: "HSE: Thorough examinations and inspections of lifting equipment", href: "https://www.hse.gov.uk/work-equipment-machinery/thorough-examinations-lifting-equipment.htm" },
+    ],
     relatedLinks: [
       { label: "Lift engineer recruitment", href: "/recruitment/lift-engineer-recruitment" },
+      { label: "London lift service and call-out engineer", href: "/jobs/lift-service-call-out-engineer-london" },
       { label: "Current jobs", href: "/jobs" },
     ],
   },
@@ -291,7 +295,10 @@ const insightSupport: Record<string, Pick<InsightArticle, "references" | "relate
     ],
   },
   "refrigeration-engineer-salary-guide-2026": {
-    references: [{ label: "National Careers Service: Refrigeration and air conditioning installer", href: "https://nationalcareers.service.gov.uk/job-profiles/refrigeration-air-conditioning-installer" }],
+    references: [
+      { label: "National Careers Service: Refrigeration and air conditioning installer", href: "https://nationalcareers.service.gov.uk/job-profiles/refrigeration-and-air-conditioning-installer" },
+      { label: "F-gas qualifications", href: "https://www.gov.uk/guidance/qualifications-required-to-work-on-equipment-containing-f-gas" },
+    ],
     relatedLinks: [
       { label: "Refrigeration recruitment", href: "/recruitment/refrigeration-recruitment" },
       { label: "Current jobs", href: "/jobs" },
@@ -299,16 +306,17 @@ const insightSupport: Record<string, Pick<InsightArticle, "references" | "relate
   },
   "gate-engineer-salary-guide-2026": {
     sourceScope: { pedestrianDoorPayIsNotGateEngineerPay: true },
-    references: [{ label: "National Careers Service: Lift engineer is not used as gate pay", href: "https://nationalcareers.service.gov.uk/job-profiles/lift-engineer" }],
+    references: [{ label: "Skills England occupation OCC0373: powered pedestrian door installer and service engineer", href: "https://occupational-maps.skillsengland.education.gov.uk/maps/occupation/OCC0373" }],
     relatedLinks: [
       { label: "Gate and door recruitment", href: "/recruitment/gate-door-recruitment" },
       { label: "Current jobs", href: "/jobs" },
     ],
   },
   "hgv-technician-salary-guide-2026": {
-    references: [{ label: "National Careers Service: Large goods vehicle mechanic", href: "https://nationalcareers.service.gov.uk/job-profiles/large-goods-vehicle-mechanic" }],
+    references: [{ label: "National Careers Service: Heavy vehicle technician", href: "https://nationalcareers.service.gov.uk/job-profiles/heavy-vehicle-technician" }],
     relatedLinks: [
       { label: "HGV recruitment", href: "/recruitment/hgv-recruitment" },
+      { label: "HGV mechanic in Tipton", href: "/jobs/hgv-mechanic-technician-tipton" },
       { label: "HGV recruitment in Glasgow", href: "/locations/hgv-recruitment-glasgow" },
       { label: "Current jobs", href: "/jobs" },
     ],
@@ -328,7 +336,10 @@ const insightSupport: Record<string, Pick<InsightArticle, "references" | "relate
     ],
   },
   "why-refrigeration-engineers-are-in-short-supply": {
-    references: [{ label: "National Careers Service: Refrigeration and air conditioning installer", href: "https://nationalcareers.service.gov.uk/job-profiles/refrigeration-air-conditioning-installer" }],
+    references: [
+      { label: "National Careers Service: Refrigeration and air conditioning installer", href: "https://nationalcareers.service.gov.uk/job-profiles/refrigeration-and-air-conditioning-installer" },
+      { label: "F-gas qualifications", href: "https://www.gov.uk/guidance/qualifications-required-to-work-on-equipment-containing-f-gas" },
+    ],
     relatedLinks: [
       { label: "Refrigeration salary guide", href: "/insights/refrigeration-engineer-salary-guide-2026" },
       { label: "Refrigeration recruitment", href: "/recruitment/refrigeration-recruitment" },
