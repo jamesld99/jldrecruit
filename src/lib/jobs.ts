@@ -134,6 +134,8 @@ export async function publishExpiryEvents() {
       status: 200,
       noindex: !vacancy || vacancy.status !== "open" || closingDateHasPassed(vacancy.closingOn, today),
       hasJobPosting: false,
+      canonicalOk: true,
+      robotsBlocked: false,
     };
   }
   await deliverDiscovery(planDiscovery(expired, live));
