@@ -17,7 +17,7 @@ npm run build
 
 `npm run build` runs the regression check and then the Next.js production build. The check must pass without fixture switches. Do not set `VACANCY_EXPIRY_FIXTURE`, `VACANCY_CLOCK`, `DISCOVERY_INDEXNOW`, `DISCOVERY_GOOGLE` or `REVIEWS_FIXTURE` for a normal build.
 
-A local production preview can use `ENQUIRY_TRANSPORT=mock`. That mock is refused when any Vercel hosting variable is present. A successful hosted form response requires Resend to accept the message.
+A local production preview can use `JLD_LOCAL_QA=authorised` and `ENQUIRY_TRANSPORT=mock` together. Either value on its own does not enable mock delivery. Any variable whose name starts with `VERCEL` or `NOW_`, including `VERCEL_TARGET_ENV`, refuses the mock, the review sample, the vacancy fixture, the test clock and the development routes. A successful hosted form response requires Resend to accept the message.
 
 ## Vacancies
 
@@ -25,7 +25,7 @@ Open roles live in `src/lib/vacancies.ts`. Keep the current job IDs, slugs and o
 
 Closing, extending and reopening use `src/lib/vacancy-lifecycle.ts`. Do not show publication dates on the public pages. Do not publish a client name, a street address or a full postcode.
 
-The filled Macclesfield role stays as a private 200 page with no JobPosting and no application form. Historical unknown job URLs stay as 404s unless a redirect is separately approved.
+The filled Macclesfield role stays as a public page that returns HTTP 200, with `noindex`, no JobPosting and no application form. It is not a private page. Historical unknown job URLs stay as 404s unless a redirect is separately approved.
 
 ## Insights, locations and the sitemap
 
@@ -35,9 +35,11 @@ The sitemap does not use `lastmod`. Do not add a page only to make the sitemap l
 
 ## Search notifications
 
-Both external senders are off unless `DISCOVERY_INDEXNOW` or `DISCOVERY_GOOGLE` is exactly `on` and the matching secret exists. The workflow file is `.github/workflows/search-notifications.yml`. It is scheduled four times a day, but it does nothing until it is pushed and a protected `discovery-state` branch already exists. This repository does not create that branch.
+Both external senders stay off for the website release. The workflow file is `.github/workflows/search-notifications.yml`. Its job does not run unless the repository variable `DISCOVERY_EXECUTION` is exactly `on`. Until then it does not fetch a state branch, update delivery state, contact a provider or use a runner. The initial release does not need that variable.
 
-The runner fails if that state is missing. It claims the state with a conditional Git update before it sends, and it stores each provider result separately. IndexNow HTTP 202 stays pending ownership verification. A successful IndexNow call does not clear a Google retry. An interruption after a provider has accepted a call, but before the state commit is stored, can produce a duplicate send on recovery. Recover by reading the claim and the provider response, then record the receipt before running again.
+The notification runner is not yet safe to activate. A claim is not a guarantee that only one runner sent, and an interruption after a provider accepts a call can send the same event again. Do not describe the current runner as having a shared claim before delivery. IndexNow and Google stay disabled. `/api/jobs/revalidate` remains available and does not send notifications. `vercel.json` does not schedule it.
+
+The public site links to Google reviews. It does not call the Places API. A daily limit setting is not a shared request budget, and this release has no shared budget store.
 
 Google can use a short-lived access token or a service-account JSON in `GOOGLE_INDEXING_SERVICE_ACCOUNT`. The service account is exchanged for a fresh token on each run. Do not commit either value. IndexNow uses `INDEXNOW_KEY`. The key file must be reachable at `https://www.jldrecruit.co.uk/<key>.txt`.
 
@@ -45,9 +47,9 @@ The Vercel route `/api/jobs/revalidate` checks the live pages and revalidates th
 
 ## Reviews and the registered office
 
-The public site uses the Google review link. The carousel code stays off on a hosted deployment and during the production build. It also stays off unless a daily request limit of 1 to 50 is set. Do not turn the Places request on from this repository.
+The public site uses the Google review link. `reviewsFetchEnabled()` stays false. A number in `GOOGLE_REVIEWS_DAILY_LIMIT` does not create a shared budget and does not call Places.
 
-The company information page does not yet show a registered office. Publish an address only after it has been approved and checked.
+The company information page shows the accountant's address supplied for the registered office: c/o Logic Accounts Limited, 5 Wesley Lane, Saltash, PL12 6TT. It is not a recruitment office. Companies House confirmation of that address is still outstanding, so the page says so. Do not add the address to a vacancy, a location page, a map or LocalBusiness markup. Release approval still depends on that confirmation.
 
 ## Deployment and rollback
 
@@ -57,7 +59,7 @@ Dependency updates should keep `npm audit` and `npm audit --omit=dev` at zero fi
 
 ## Security notes that remain
 
-The Content Security Policy still allows inline scripts and styles. Next.js writes those into prerendered pages, and a nonce cannot be added to HTML that is already built. Forcing every page to render dynamically would be required for a nonce and is not an acceptable trade for this site. The policy still blocks objects, inline event handlers and unexpected image hosts. A hash of the framework scripts would change on every build, so it is not fixed in the configuration.
+The Content Security Policy still allows inline scripts and styles. Next.js writes those into prerendered pages, and a nonce cannot be added to HTML that is already built. Forcing every page to render dynamically would be required for a nonce and is not an acceptable trade for this site. The policy still blocks objects, inline event handlers and unexpected image hosts. A hash of the framework scripts would change on every build, so it is not fixed in the configuration. That hash approach remains a separate hardening proposal. It is not part of this release and has not been shown to be compatible with the production build.
 
 The application rate limit is local to one server process. A proposed Vercel firewall rule, not applied, is eight POST requests per ten minutes per address for `/api/enquiry/employer`, `/api/enquiry/candidate` and `/api/enquiry/application`. It must not apply to ordinary page views. Confirm the team plan before treating that rule as included. JLD Recruit is a commercial business.
 
