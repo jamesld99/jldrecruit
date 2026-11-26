@@ -14,6 +14,11 @@ export function reviewFixtureEnabled() {
   return process.env.REVIEWS_FIXTURE === "local" && !isHostedDeployment();
 }
 
+/** A Places request needs an explicit approval. A stored key on its own does not fetch reviews. */
+export function reviewsFetchEnabled() {
+  return process.env.GOOGLE_REVIEWS_FETCH === "approved" && Boolean(process.env.GOOGLE_PLACES_API_KEY?.trim());
+}
+
 /** Local synthetic submissions only. A hosted Vercel deployment ignores this switch. */
 export function isEnquiryMockTransport() {
   if (isHostedDeployment()) return false;

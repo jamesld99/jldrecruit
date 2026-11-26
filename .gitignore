@@ -31,6 +31,9 @@ yarn-error.log*
 # env files
 .env*
 
+# discovery ledger written by the manual notification script
+.data/
+
 # typescript
 *.tsbuildinfo
 next-env.d.ts

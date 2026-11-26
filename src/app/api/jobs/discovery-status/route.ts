@@ -7,8 +7,11 @@ export async function GET() {
     return new NextResponse(null, { status: 404 });
   }
 
-  return NextResponse.json({
-    planned: latestExpiryNotifications(),
-    sent: false,
-  });
+  return NextResponse.json(
+    {
+      planned: latestExpiryNotifications(),
+      sent: false,
+    },
+    { headers: { "Cache-Control": "private, no-store" } }
+  );
 }

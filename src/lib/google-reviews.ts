@@ -1,5 +1,5 @@
 import { siteConfig } from "@/lib/constants";
-import { reviewFixtureEnabled } from "@/lib/enquiry";
+import { reviewFixtureEnabled, reviewsFetchEnabled } from "@/lib/enquiry";
 
 export type GoogleReview = {
   authorName: string;
@@ -9,6 +9,7 @@ export type GoogleReview = {
   text: string;
   relativeTime: string;
   publishedAt?: string;
+  flagContentUri?: string;
 };
 
 export type GoogleReviewsData = {
@@ -53,6 +54,7 @@ type PlacesReview = {
   text?: { text?: string };
   relativePublishTimeDescription?: string;
   publishTime?: string;
+  flagContentUri?: string;
   authorAttribution?: {
     displayName?: string;
     photoUri?: string;
@@ -123,6 +125,7 @@ function parseReview(review: PlacesReview): GoogleReview | null {
     text: text || "Rated this business on Google.",
     relativeTime: review.relativePublishTimeDescription ?? "",
     ...(review.publishTime ? { publishedAt: review.publishTime.slice(0, 10) } : {}),
+    ...(review.flagContentUri ? { flagContentUri: review.flagContentUri } : {}),
   };
 }
 
@@ -138,7 +141,7 @@ async function fetchGoogleReviewsFromApi(): Promise<GoogleReviewsData | null> {
     headers: {
       "Content-Type": "application/json",
       "X-Goog-Api-Key": apiKey,
-      "X-Goog-FieldMask": "displayName,rating,userRatingCount,googleMapsUri,reviews",
+      "X-Goog-FieldMask": "displayName,rating,userRatingCount,googleMapsUri,reviews.rating,reviews.text,reviews.relativePublishTimeDescription,reviews.publishTime,reviews.authorAttribution,reviews.flagContentUri",
     },
     signal: AbortSignal.timeout(8000),
     cache: "no-store",
@@ -175,8 +178,12 @@ async function fetchGoogleReviewsFromApi(): Promise<GoogleReviewsData | null> {
   };
 }
 
+export function preserveProviderOrder<T>(reviews: T[]) {
+  return reviews;
+}
+
 export async function getGoogleReviews(): Promise<GoogleReviewsData | null> {
-  if (!getApiKey()) {
+  if (!reviewsFetchEnabled()) {
     return null;
   }
 

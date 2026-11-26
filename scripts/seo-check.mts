@@ -3,7 +3,12 @@ import { getJobs } from "../src/lib/jobs.ts";
 import { getPublishedInsightArticles } from "../src/lib/insights.ts";
 import { closingDateHasPassed, createFutureVacancy, getVacancies, getVacancyBySlug, LOCAL_EXPIRY_FIXTURE_SLUG, londonDateString } from "../src/lib/vacancies.ts";
 import { parseSalaryRange, getJobPostingSchema, outwardPostcode } from "../src/lib/schema.ts";
-import { clearDiscoveryMemory, deliverDiscovery, discoveryRecordForExpiry, dispatchDiscovery, indexNowBody, planDiscovery, shouldRetryDiscoveryStatus } from "../src/lib/discovery.ts";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { clearDiscoveryMemory, createGoogleIndexingTransport, createIndexNowTransport, deliverDiscovery, discoveryRecordForExpiry, dispatchDiscovery, googleIndexingEnabled, indexNowBody, indexNowEnabled, parseLiveDocument, planDiscovery, reconcileReceipts, rollbackReceipts, runDiscoveryCycle, shouldRetryDiscoveryStatus } from "../src/lib/discovery.ts";
+import { readLedger } from "../src/lib/discovery-ledger.ts";
+import { reviewsFetchEnabled } from "../src/lib/enquiry.ts";
 import { closingOnForEarlyClose, closingOnForReopenedVacancy, reviewDueOn, suggestedClosingOn } from "../src/lib/vacancy-lifecycle.ts";
 import { isEnquiryMockTransport, reviewFixtureEnabled } from "../src/lib/enquiry.ts";
 import { locationPages } from "../src/lib/location-pages.ts";
@@ -176,7 +181,14 @@ if (!currentLocationIsValid("Plymouth") || currentLocationIsValid("Not applicabl
 if (plan.indexNow.urlList.some((url) => !url.startsWith("https://www.jldrecruit.co.uk/"))) {
   throw new Error("Discovery plan included a non-canonical URL");
 }
-if (process.env.VACANCY_EXPIRY_FIXTURE || process.env.VACANCY_CLOCK || process.env.DISCOVERY_SEND) {
+if (
+  process.env.VACANCY_EXPIRY_FIXTURE ||
+  process.env.VACANCY_CLOCK ||
+  process.env.DISCOVERY_SEND ||
+  process.env.DISCOVERY_INDEXNOW ||
+  process.env.DISCOVERY_GOOGLE ||
+  process.env.GOOGLE_REVIEWS_FETCH
+) {
   throw new Error("Local fixture or discovery switches must stay unset for the normal check");
 }
 if (getVacancyBySlug(LOCAL_EXPIRY_FIXTURE_SLUG)) {
@@ -373,6 +385,221 @@ try {
   delete process.env.VACANCY_EXPIRY_FIXTURE;
   delete process.env.VACANCY_CLOCK;
   delete process.env.REVIEWS_FIXTURE;
+}
+
+const sampleVacancy = {
+  slug: "synthetic-discovery-role",
+  status: "open",
+  publishedOn: "2026-11-26",
+  title: "Synthetic role",
+  location: "Test town",
+  salary: "£30,000",
+  summary: "A synthetic vacancy used only by the regression check.",
+};
+const liveJob = { status: 200, noindex: false, hasJobPosting: true };
+const liveClosed = { status: 200, noindex: true, hasJobPosting: false };
+const ledgerDirectory = await mkdtemp(join(tmpdir(), "jld-discovery-"));
+const ledgerPath = join(ledgerDirectory, "ledger.json");
+process.env.DISCOVERY_INDEXNOW = "on";
+process.env.DISCOVERY_GOOGLE = "on";
+try {
+  if (!indexNowEnabled() || !googleIndexingEnabled()) throw new Error("Discovery switches did not turn on for the isolated test");
+  const baseline = await runDiscoveryCycle({
+    vacancies: [sampleVacancy],
+    today: "2026-11-26",
+    ledgerPath,
+    allowSend: true,
+    live: { "/jobs/synthetic-discovery-role": liveJob },
+    indexNow: async () => { throw new Error("baseline sent"); },
+    google: async () => { throw new Error("baseline sent"); },
+    indexNowKey: "local-proof-key",
+    sleep: async () => {},
+  });
+  if (baseline.attempted !== 0 || !baseline.baselined) throw new Error("The first discovery run did not record a quiet baseline");
+
+  const quiet = await runDiscoveryCycle({
+    vacancies: [sampleVacancy],
+    today: "2026-11-26",
+    ledgerPath,
+    allowSend: true,
+    live: { "/jobs/synthetic-discovery-role": liveJob },
+    indexNow: async () => { throw new Error("unchanged sent"); },
+    google: async () => { throw new Error("unchanged sent"); },
+    indexNowKey: "local-proof-key",
+    sleep: async () => {},
+  });
+  if (quiet.attempted !== 0) throw new Error("An unchanged vacancy was notified again");
+
+  let indexNowStatus = 500;
+  let googleStatus = 200;
+  const sleeps: number[] = [];
+  const changed = await runDiscoveryCycle({
+    vacancies: [{ ...sampleVacancy, salary: "£32,000" }],
+    today: "2026-11-27",
+    ledgerPath,
+    allowSend: true,
+    live: { "/jobs/synthetic-discovery-role": liveJob },
+    indexNow: async () => ({ status: indexNowStatus, retryAfterSeconds: indexNowStatus === 429 ? 2 : undefined }),
+    google: async () => {
+      if (indexNowStatus === 500) throw new Error("IndexNow failed");
+      return { status: googleStatus };
+    },
+    indexNowKey: "local-proof-key",
+    sleep: async (ms) => { sleeps.push(ms); },
+    maxAttempts: 3,
+  });
+  if (!changed.results.some((result) => result.provider === "google-indexing" && result.status === 599)) {
+    throw new Error("An IndexNow failure was allowed to hide the Google result");
+  }
+
+  indexNowStatus = 429;
+  let indexNowCalls = 0;
+  const retried = await runDiscoveryCycle({
+    vacancies: [{ ...sampleVacancy, salary: "£32,000" }],
+    today: "2026-11-27",
+    ledgerPath,
+    allowSend: true,
+    live: { "/jobs/synthetic-discovery-role": liveJob },
+    indexNow: async () => {
+      indexNowCalls += 1;
+      return indexNowCalls === 1 ? { status: 429, retryAfterSeconds: 2 } : { status: 202 };
+    },
+    google: async () => ({ status: 200 }),
+    indexNowKey: "local-proof-key",
+    sleep: async (ms) => { sleeps.push(ms); },
+    maxAttempts: 3,
+  });
+  if (!retried.results.some((result) => result.provider === "indexnow" && result.status === 202)) {
+    throw new Error("IndexNow 202 was not accepted");
+  }
+  if (!sleeps.includes(2000)) throw new Error("Retry-After was ignored");
+  if (!retried.results.some((result) => result.provider === "google-indexing" && result.status === 200)) {
+    throw new Error("Google was skipped after IndexNow recovered");
+  }
+
+  const restarted = await runDiscoveryCycle({
+    vacancies: [{ ...sampleVacancy, salary: "£32,000" }],
+    today: "2026-11-27",
+    ledger: await readLedger(ledgerPath),
+    ledgerPath,
+    allowSend: true,
+    live: { "/jobs/synthetic-discovery-role": liveJob },
+    indexNow: async () => { throw new Error("restart sent"); },
+    google: async () => { throw new Error("restart sent"); },
+    indexNowKey: "local-proof-key",
+    sleep: async () => {},
+  });
+  if (restarted.attempted !== 0) throw new Error("A restarted process repeated a stored notification");
+
+  const expired = await runDiscoveryCycle({
+    vacancies: [{ ...sampleVacancy, salary: "£32,000", closingOn: "2026-11-27" }],
+    today: "2026-11-28",
+    ledgerPath,
+    allowSend: true,
+    live: { "/jobs/synthetic-discovery-role": { status: 503, noindex: true, hasJobPosting: false } },
+    indexNow: async () => { throw new Error("503 sent"); },
+    google: async () => { throw new Error("503 sent"); },
+    indexNowKey: "local-proof-key",
+    sleep: async () => {},
+  });
+  if (expired.attempted !== 0) throw new Error("A temporary 503 was notified");
+
+  const removed = await runDiscoveryCycle({
+    vacancies: [{ ...sampleVacancy, salary: "£32,000", closingOn: "2026-11-27" }],
+    today: "2026-11-28",
+    ledgerPath,
+    allowSend: true,
+    live: { "/jobs/synthetic-discovery-role": liveClosed },
+    indexNow: async () => ({ status: 200 }),
+    google: async () => ({ status: 200 }),
+    indexNowKey: "local-proof-key",
+    sleep: async () => {},
+  });
+  if (!removed.results.some((result) => result.provider === "google-indexing" && result.status === 200)) {
+    throw new Error("A verified closure was not sent to Google");
+  }
+
+  const reopened = await runDiscoveryCycle({
+    vacancies: [{ ...sampleVacancy, salary: "£32,000", closingOn: "2027-03-26" }],
+    today: "2026-11-29",
+    ledgerPath,
+    allowSend: true,
+    live: { "/jobs/synthetic-discovery-role": liveJob },
+    indexNow: async () => ({ status: 200 }),
+    google: async () => ({ status: 200 }),
+    indexNowKey: "local-proof-key",
+    sleep: async () => {},
+  });
+  if (!reopened.sent) throw new Error("A reopened vacancy was not notified");
+
+  const stored = await readLedger(ledgerPath);
+  const version = stored.receipts.find((receipt) => receipt.provider === "google-indexing")?.version;
+  if (!version) throw new Error("The ledger has no Google receipt to roll back");
+  const { writeLedger } = await import("../src/lib/discovery-ledger.ts");
+  await writeLedger(ledgerPath, rollbackReceipts(stored, version));
+  let rolled = 0;
+  await runDiscoveryCycle({
+    vacancies: [{ ...sampleVacancy, salary: "£32,000", closingOn: "2027-03-26" }],
+    today: "2026-11-29",
+    ledgerPath,
+    allowSend: true,
+    live: { "/jobs/synthetic-discovery-role": liveJob },
+    indexNow: async () => ({ status: 200 }),
+    google: async () => { rolled += 1; return { status: 200 }; },
+    indexNowKey: "local-proof-key",
+    sleep: async () => {},
+  });
+  if (rolled === 0) throw new Error("Rollback did not allow the notification to be sent again");
+
+  const closedHtml = `<html><head><meta name="robots" content="noindex"></head><body></body></html>`;
+  const parsed = parseLiveDocument(200, closedHtml);
+  if (!parsed.noindex || parsed.hasJobPosting) throw new Error("The live HTML parser missed a noindex page");
+  const jobHtml = `<script type="application/ld+json">{"@type":"JobPosting"}</script>`;
+  if (!parseLiveDocument(200, jobHtml).hasJobPosting) throw new Error("The live HTML parser missed a job posting");
+  const reconciled = reconcileReceipts(await readLedger(ledgerPath), { "/jobs/synthetic-discovery-role": liveJob });
+  if (reconciled.stale.length === 0) throw new Error("A deletion receipt was not marked stale after the page returned");
+
+  let providerCalls = 0;
+  const adapter = createIndexNowTransport(async () => {
+    providerCalls += 1;
+    return new Response(null, { status: 202 });
+  });
+  const googleAdapter = createGoogleIndexingTransport("local-proof-token", async (_url, init) => {
+    const headers = new Headers(init?.headers);
+    if (headers.get("authorization") !== "Bearer local-proof-token") throw new Error("Google adapter used the wrong token");
+    providerCalls += 1;
+    return new Response(null, { status: 200 });
+  });
+  const adapted = await adapter({
+    service: "indexnow",
+    endpoint: "https://api.indexnow.org/indexnow",
+    body: { host: "www.jldrecruit.co.uk", urlList: ["https://www.jldrecruit.co.uk/jobs/synthetic-discovery-role"] },
+    version: "adapter",
+  });
+  if (adapted.status !== 202) throw new Error("The IndexNow adapter did not return 202");
+  const googleAdapted = await googleAdapter({
+    service: "google-indexing",
+    endpoint: "https://indexing.googleapis.com/v3/urlNotifications:publish",
+    body: { url: "https://www.jldrecruit.co.uk/jobs/synthetic-discovery-role", type: "URL_UPDATED" },
+    version: "adapter",
+  });
+  if (googleAdapted.status !== 200 || providerCalls !== 2) throw new Error("The provider adapters did not run in isolation");
+} finally {
+  delete process.env.DISCOVERY_INDEXNOW;
+  delete process.env.DISCOVERY_GOOGLE;
+  await rm(ledgerDirectory, { recursive: true, force: true });
+}
+
+const savedReviewKey = process.env.GOOGLE_PLACES_API_KEY;
+process.env.GOOGLE_PLACES_API_KEY = "local-proof-key";
+delete process.env.GOOGLE_REVIEWS_FETCH;
+if (reviewsFetchEnabled()) throw new Error("Google reviews were fetched without the approved switch");
+delete process.env.GOOGLE_PLACES_API_KEY;
+if (savedReviewKey !== undefined) process.env.GOOGLE_PLACES_API_KEY = savedReviewKey;
+
+const firstParagraphs = locationPages.map((page) => page.overview[0]);
+if (new Set(firstParagraphs).size !== firstParagraphs.length) {
+  throw new Error("Two location pages still open with the same paragraph");
 }
 
 console.log(`SEO checks passed: ${jobs.length} jobs, ${publishedInsights.length} published insights.`);

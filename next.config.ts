@@ -1,8 +1,13 @@
 import type { NextConfig } from "next";
 
-// Inline script elements stay allowed because Next.js and the JSON-LD blocks need them.
-// A nonce would have to be added to every JSON-LD script or Google can ignore it.
-// script-src-attr blocks inline event handlers. object-src blocks plugins.
+// Next.js reads a per-request nonce from the CSP header and can apply it to its own
+// scripts. A nonce cannot be written into pages that are prerendered, and putting
+// headers() in the root layout would make every page dynamic. JSON-LD is rendered
+// as an inline script in that same HTML, so script-src keeps 'unsafe-inline' for
+// those static responses. style-src keeps 'unsafe-inline' because the App Router
+// emits inline style tags. Image hosts are limited to this site and the Google
+// hosts used for a review portrait. script-src-attr blocks inline event handlers.
+// object-src blocks plugins.
 const nextConfig: NextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
@@ -25,7 +30,7 @@ const nextConfig: NextConfig = {
               "default-src 'self'",
               "script-src 'self' 'unsafe-inline' https://va.vercel-scripts.com",
               "style-src 'self' 'unsafe-inline'",
-              "img-src 'self' data: https:",
+              "img-src 'self' data: https://lh3.googleusercontent.com https://lh4.googleusercontent.com https://lh5.googleusercontent.com https://lh6.googleusercontent.com",
               "font-src 'self'",
               "connect-src 'self' https://vitals.vercel-insights.com https://va.vercel-scripts.com",
               "object-src 'none'",

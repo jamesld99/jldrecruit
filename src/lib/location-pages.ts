@@ -351,45 +351,100 @@ export const locationPages: LocationPageContent[] = [
   buildVehicleTechnicianLocation("Bristol", "Avon", "bristol"),
 ];
 
-const localContext: Record<string, string> = {
-  "lift-engineer-recruitment-devon":
-    "Devon lift employers usually need service, repair or installation engineers who can cover the county and the wider South West. The national lift recruitment page explains how that search is run.",
-  "fire-security-recruitment-birmingham":
-    "Birmingham and the West Midlands have a concentration of fire, intruder, CCTV and access-control businesses. This page is the place to brief one of those vacancies, with the national fire and security page covering the wider UK.",
-  "fire-security-recruitment-london":
-    "London fire and security employers often need engineers who can work across several boroughs on installation, commissioning and service. Approved London vacancies are shown with the other current jobs.",
-  "refrigeration-recruitment-bristol":
-    "Bristol serves food retail, cold storage and commercial buildings across the South West. Refrigeration and air-conditioning employers can brief that work here, with the national refrigeration page setting out the disciplines.",
-  "refrigeration-recruitment-london":
-    "London refrigeration and HVAC hiring covers retail, hospitality, commercial plant and service routes. Use this page for a London brief and the national refrigeration page for a wider search.",
-  "refrigeration-recruitment-birmingham":
-    "Birmingham refrigeration and air-conditioning businesses recruit for planned service and installation across the West Midlands. James takes that brief directly.",
-  "gate-engineer-recruitment-london":
-    "London gate, barrier and industrial door work is usually a mix of installation, breakdown and planned service. The national gate and door page describes those disciplines.",
-  "gate-engineer-recruitment-midlands":
-    "This page is for gate, barrier and industrial door employers across the Midlands. Current vacancies are listed here when the role and the place match, and the jobs page carries the full list.",
-  "gate-engineer-recruitment-colchester":
-    "Colchester and the rest of Essex are covered as part of the national gate and door service, including employers who also work across East Anglia.",
+const pageFocus: Record<string, string> = {
   "vehicle-technician-recruitment-devon":
-    "Devon garages, dealerships and workshops use this page for vehicle technicians and MOT testers. An open Devon vacancy, including one based in a Devon town such as Barnstaple, is listed here. Plymouth, Exeter, Torquay and Barnstaple each have their own page because the commute and the workshop are not the same.",
+    "This Devon page is for garages and dealerships whose workshop is in the county, including a vacancy based in a Devon town such as Barnstaple. Plymouth, Exeter, Torquay and Barnstaple each have their own page because those commutes are not the same workplace.",
+  "vehicle-technician-recruitment-cornwall":
+    "Cornwall workshops sit west of the Tamar. A technician vacancy based in Plymouth is a Devon job and is not listed here as Cornwall work. Use this page for a Cornwall garage, MOT bay or dealership brief.",
   "vehicle-technician-recruitment-plymouth":
-    "Plymouth is a city workshop market, with garages and dealerships serving the city and the Tamar side of Devon. A vacancy based in Exeter, Torquay or Barnstaple is a different workplace and is not described here as a Plymouth job.",
+    "Plymouth is the city workshop search, covering garages and dealerships in the city and on the Devon side of the Tamar. Exeter, Torquay and Barnstaple are different journeys and keep their own pages.",
   "vehicle-technician-recruitment-exeter":
-    "Exeter is the county city. Employers here are hiring for Exeter and the roads into mid and east Devon, which is a different journey from Plymouth in the west or from the north Devon coast.",
+    "Exeter is the county-city search for mid and east Devon workshops. It is not the Plymouth city page and it is not the north Devon coast. A vacancy has to be based in Exeter to be described as an Exeter job.",
   "vehicle-technician-recruitment-torquay":
-    "Torquay sits in Torbay on the south Devon coast. Use this page for a Torbay workshop. A Barnstaple vacancy is north Devon and is listed separately when it is open.",
+    "Torquay means a Torbay workshop on the south Devon coast. Barnstaple is north Devon. An open role based in one of those towns is not presented as a job in the other.",
   "vehicle-technician-recruitment-barnstaple":
-    "Barnstaple is the main north Devon town. A current vehicle technician vacancy based in Barnstaple belongs on this page. Roles based in Plymouth, Exeter or Torquay are nearby Devon vacancies, not Barnstaple jobs.",
+    "Barnstaple is the north Devon workshop page. A current vehicle technician vacancy based in Barnstaple belongs here. Plymouth, Exeter and Torquay roles are nearby Devon vacancies, not Barnstaple jobs.",
+  "vehicle-technician-recruitment-bournemouth":
+    "Bournemouth is the Dorset coastal workshop page. The motor vehicle technician advert based in Bournemouth is the matching vacancy. Devon towns are a different county and stay on the Devon pages.",
+  "vehicle-technician-recruitment-macclesfield":
+    "Macclesfield is the Cheshire workshop page. The previous Macclesfield vacancy has been filled and is not an open application. This commercial page remains the place to brief a new Cheshire garage role.",
+  "vehicle-technician-recruitment-bristol":
+    "Bristol is the West of England city page for garages and dealerships in the city. It is separate from the Devon, Cornwall and South West county pages, which cover different workshops.",
+  "hgv-recruitment-nottingham":
+    "Nottingham is the East Midlands page for permanent HGV technicians and fleet workshop staff. It is not an HGV driver vacancy and it is not temporary cover. Birmingham is a separate West Midlands page.",
+  "hgv-recruitment-birmingham":
+    "Birmingham is the West Midlands page for permanent commercial-vehicle workshop recruitment. A Nottingham or Manchester workshop is a different depot and is not described as a Birmingham job.",
+  "hgv-recruitment-manchester":
+    "Manchester is the Greater Manchester page for permanent HGV technicians and fleet maintenance. Leeds is across the Pennines and has its own page. This is workshop recruitment, not driver recruitment.",
+  "hgv-recruitment-leeds":
+    "Leeds is the West Yorkshire page for permanent HGV and commercial workshop roles. Manchester and Birmingham keep their own pages. Driver vacancies and temporary staffing are not this search.",
+  "hgv-recruitment-london":
+    "London is the page for permanent HGV technicians based at London depots and workshops. A Midlands workshop vacancy stays on the Midlands page. This is not a search for HGV drivers.",
+  "hgv-recruitment-devon":
+    "Devon is the South West page for permanent HGV technicians and commercial workshops. Glasgow is the Scotland page. A vacancy is listed here only when the workshop is in Devon.",
+  "hgv-recruitment-glasgow":
+    "Glasgow is the Scotland page for permanent HGV technicians and fleet workshops. Employers elsewhere in Scotland can brief James here. The same UK service covers England, Wales and Northern Ireland, and it does not recruit HGV drivers.",
+  "lift-engineer-recruitment-london":
+    "London is the page for lift service, repair and call-out engineers whose patch is in London. A current London lift advert is based in London. Devon and the other city pages are different patches.",
+  "lift-engineer-recruitment-birmingham":
+    "Birmingham is the West Midlands page for lift service, repair and installation. London call-out work is not a Birmingham job. The national lift page explains the disciplines James recruits.",
+  "lift-engineer-recruitment-manchester":
+    "Manchester is the Greater Manchester page for lift service and installation. A North Wales and North West role covers more than Manchester and keeps the area named on that vacancy.",
+  "lift-engineer-recruitment-glasgow":
+    "Glasgow is the Scotland page for lift service, repair and installation. There is no separate Edinburgh page. A Scotland brief comes to James here or through the national lift page.",
+  "lift-engineer-recruitment-devon":
+    "Devon is the county page for lift service, repair and installation across Devon and the wider South West. London, Birmingham, Manchester and Glasgow are separate patches with their own pages.",
+  "fire-security-recruitment-birmingham":
+    "Birmingham is the West Midlands city page for fire, intruder, CCTV and access-control engineers. The Midlands page is for a brief that is not limited to the city. Manchester and Cheshire have their own pages.",
+  "fire-security-recruitment-manchester":
+    "Manchester is the Greater Manchester page for fire and security installation, commissioning and service. Cheshire, including a Hale vacancy, is a different page. The workplace on the advert decides which page applies.",
   "fire-security-recruitment-devon":
-    "This Devon page is for fire, intruder, CCTV and access-control employers whose work is based in Devon. Dorset is a separate county and has its own page.",
+    "Devon is the county page for fire, intruder, CCTV and access-control work based in Devon. Dorset is the neighbouring county and has its own page. Barnstaple also has a town page for north Devon.",
+  "fire-security-recruitment-cornwall":
+    "Cornwall is the page for fire and security engineers based west of the Tamar. A Devon vacancy is not automatically a Cornwall job. Installation and service briefs for Cornwall come to James here.",
+  "fire-security-recruitment-london":
+    "London is the page for fire and security engineers working across London boroughs on installation, commissioning and service. Essex and the Midlands are different searches with their own pages.",
+  "fire-security-recruitment-essex":
+    "Essex is the East Anglia page for fire and security installation and service. Colchester gate and door recruitment is a different trade and a different page. A London borough vacancy stays on the London page.",
+  "fire-security-recruitment-yorkshire":
+    "Yorkshire is the page for fire and security engineers based in Yorkshire, including a town such as Castleford when the advert says so. Lancashire is not added to this page unless the vacancy covers it.",
+  "fire-security-recruitment-cheshire":
+    "Cheshire is the page for fire and security work based in Cheshire, including Hale when a security vacancy is based there. Greater Manchester has its own page and is not renamed as Cheshire.",
   "fire-security-recruitment-dorset":
-    "Dorset fire and security employers brief work based in Dorset here. Devon is the neighbouring county and is not treated as the same search.",
+    "Dorset is the page for fire and security employers whose work is based in Dorset. Devon is the neighbouring county and is briefed on the Devon page, not here.",
+  "fire-security-recruitment-barnstaple":
+    "Barnstaple is the north Devon town page for fire and security installation and service. The Devon county page covers the wider county. A Dorset brief does not belong on this town page.",
+  "fire-security-recruitment-midlands":
+    "The Midlands page is for a fire and security brief that covers the region rather than one city. Birmingham has its own page when the workplace is the city.",
+  "refrigeration-recruitment-london":
+    "London is the page for refrigeration, air-conditioning and HVAC service or installation based in London. Bristol and Birmingham have their own pages. F-gas is relevant only when the role handles those gases.",
+  "refrigeration-recruitment-birmingham":
+    "Birmingham is the West Midlands page for refrigeration and air-conditioning service and installation. London plant and Bristol cold storage are different workplaces and keep their own pages.",
+  "refrigeration-recruitment-bristol":
+    "Bristol is the page for refrigeration and air-conditioning employers serving the city, including food retail and cold storage based there. The South West regional page is for a brief wider than the city.",
+  "refrigeration-recruitment-south-west":
+    "The South West page is for a refrigeration or HVAC brief that is wider than one city. A vacancy based in Bristol stays on the Bristol page and is not renamed as a regional job.",
+  "gate-engineer-recruitment-london":
+    "London is the page for gate, barrier, automatic door and industrial door installation, breakdown and planned service based in London. A pedestrian-door salary figure is not the pay for this work.",
+  "gate-engineer-recruitment-midlands":
+    "The Midlands page is for gate, barrier and industrial door employers across the region. A vacancy based in one town, such as Milton Keynes or Castleford, keeps that town on the vacancy and is not relabelled as the whole Midlands.",
+  "gate-engineer-recruitment-colchester":
+    "Colchester is the Essex page for gate, barrier and industrial door engineers, including employers who also cover the rest of East Anglia. Great Brickhill and Milton Keynes are different workplaces and stay on their own vacancies.",
 };
 
 for (const page of locationPages) {
-  const note = localContext[page.slug];
-  if (!note) continue;
-  page.overview.splice(Math.max(page.overview.length - 1, 0), 0, note);
+  const focus = pageFocus[page.slug];
+  if (!focus) {
+    throw new Error(`Missing location focus for ${page.slug}`);
+  }
+  page.overview = [
+    focus,
+    `A vacancy is included on this page only when its workplace matches ${page.location}. A role based in another town stays on that vacancy and, where a page exists, on that town's own page.`,
+    locationCoverageNote(page.location),
+  ];
+  if (!page.relatedLinks.some((link) => link.href === "/uk-coverage")) {
+    page.relatedLinks.push({ label: "UK Coverage", href: "/uk-coverage" });
+  }
 }
 
 export const coverageAreas = [

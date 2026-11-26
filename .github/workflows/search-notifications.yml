@@ -1,0 +1,31 @@
+name: Search notifications
+
+# Manual only. This does not send unless the repository variables
+# DISCOVERY_INDEXNOW or DISCOVERY_GOOGLE are exactly "on" and the matching
+# secret is present. Do not add a schedule until that send is approved.
+on:
+  workflow_dispatch:
+
+jobs:
+  notify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - uses: actions/cache@v4
+        with:
+          path: .data/discovery-ledger.json
+          key: discovery-ledger-${{ github.run_id }}
+          restore-keys: |
+            discovery-ledger-
+      - run: node --experimental-strip-types --import ./scripts/alias-register.mjs ./scripts/discovery-run.mts
+        env:
+          DISCOVERY_LEDGER_PATH: .data/discovery-ledger.json
+          DISCOVERY_INDEXNOW: ${{ vars.DISCOVERY_INDEXNOW }}
+          DISCOVERY_GOOGLE: ${{ vars.DISCOVERY_GOOGLE }}
+          INDEXNOW_KEY: ${{ secrets.INDEXNOW_KEY }}
+          GOOGLE_INDEXING_ACCESS_TOKEN: ${{ secrets.GOOGLE_INDEXING_ACCESS_TOKEN }}

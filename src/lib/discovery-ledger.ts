@@ -1,0 +1,83 @@
+import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
+import path from "node:path";
+
+export type DiscoveryReceipt = {
+  provider: "indexnow" | "google-indexing";
+  url: string;
+  type: string;
+  version: string;
+  status: number;
+  receivedAt: string;
+};
+
+export type VacancySnapshot = {
+  slug: string;
+  path: string;
+  version: string;
+  state: "open" | "closed";
+};
+
+export type DiscoveryLedger = {
+  baselined: boolean;
+  receipts: DiscoveryReceipt[];
+  vacancies: VacancySnapshot[];
+};
+
+export function emptyLedger(): DiscoveryLedger {
+  return { baselined: false, receipts: [], vacancies: [] };
+}
+
+export function receiptKey(receipt: Pick<DiscoveryReceipt, "provider" | "url" | "type" | "version">) {
+  return `${receipt.provider}|${receipt.url}|${receipt.type}|${receipt.version}`;
+}
+
+export function hasReceipt(
+  ledger: DiscoveryLedger,
+  receipt: Pick<DiscoveryReceipt, "provider" | "url" | "type" | "version">
+) {
+  const key = receiptKey(receipt);
+  return ledger.receipts.some((item) => receiptKey(item) === key);
+}
+
+export function rememberReceipt(ledger: DiscoveryLedger, receipt: DiscoveryReceipt): DiscoveryLedger {
+  if (hasReceipt(ledger, receipt)) return ledger;
+  return { ...ledger, receipts: [...ledger.receipts, receipt] };
+}
+
+export function rollbackReceipts(ledger: DiscoveryLedger, version: string): DiscoveryLedger {
+  const removed = ledger.receipts.filter((receipt) => receipt.version === version);
+  const urls = new Set(removed.map((receipt) => receipt.url));
+  return {
+    ...ledger,
+    receipts: ledger.receipts.filter((receipt) => receipt.version !== version),
+    vacancies: ledger.vacancies.map((vacancy) => {
+      if (!urls.has(`https://www.jldrecruit.co.uk${vacancy.path}`)) return vacancy;
+      if (version.startsWith("closed-")) return { ...vacancy, state: "open" as const };
+      if (version.startsWith("reopened-")) return { ...vacancy, state: "closed" as const };
+      return { ...vacancy, version: `${vacancy.version}|rolled-back` };
+    }),
+  };
+}
+
+export async function readLedger(filePath: string): Promise<DiscoveryLedger> {
+  try {
+    const parsed = JSON.parse(await readFile(filePath, "utf8")) as Partial<DiscoveryLedger>;
+    return {
+      baselined: parsed.baselined === true,
+      receipts: Array.isArray(parsed.receipts) ? parsed.receipts : [],
+      vacancies: Array.isArray(parsed.vacancies) ? parsed.vacancies : [],
+    };
+  } catch (error) {
+    if (error && typeof error === "object" && "code" in error && error.code === "ENOENT") {
+      return emptyLedger();
+    }
+    throw error;
+  }
+}
+
+export async function writeLedger(filePath: string, ledger: DiscoveryLedger) {
+  await mkdir(path.dirname(filePath), { recursive: true });
+  const temporary = `${filePath}.tmp`;
+  await writeFile(temporary, JSON.stringify(ledger), "utf8");
+  await rename(temporary, filePath);
+}

@@ -132,7 +132,7 @@ export function GoogleReviews({ data, fixture = false }: GoogleReviewsProps) {
         </div>
 
         <p className="mt-6 max-w-3xl text-sm leading-relaxed text-navy-700">
-          Reviews are shown in the order supplied by Google. A review date is shown only when Google provides one.
+          Reviews are shown in the order supplied by Google, without being sorted again. A review date is shown only when Google provides one. Reviewer names link to the Google profile when Google supplies that link.
         </p>
         <GoogleReviewCarousel reviews={data.reviews} />
 

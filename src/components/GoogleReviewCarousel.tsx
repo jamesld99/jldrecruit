@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useId, useRef, useState } from "react";
-import type { GoogleReview } from "@/lib/google-reviews";
+import { preserveProviderOrder, type GoogleReview } from "@/lib/google-reviews";
 
 function StarRating({ rating }: { rating: number }) {
   return (
@@ -71,6 +71,11 @@ function ReviewCard({ review }: { review: GoogleReview }) {
         <StarRating rating={review.rating} />
       </div>
       <p className="mt-4 text-sm leading-relaxed text-navy-800">{review.text}</p>
+      {review.flagContentUri ? (
+        <a href={review.flagContentUri} target="_blank" rel="noopener noreferrer" className="mt-4 text-xs font-medium text-brand-700 underline-offset-2 hover:underline">
+          Report this review on Google
+        </a>
+      ) : null}
     </article>
   );
 }
@@ -182,7 +187,7 @@ export function GoogleReviewCarousel({ reviews }: { reviews: GoogleReview[] }) {
         tabIndex={0}
         className="flex snap-x snap-mandatory gap-6 overflow-x-auto scroll-smooth pb-1 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
       >
-        {reviews.map((review, index) => (
+        {preserveProviderOrder(reviews).map((review, index) => (
           <ReviewCard key={`${review.authorName}-${review.publishedAt ?? "undated"}-${index}`} review={review} />
         ))}
       </div>
