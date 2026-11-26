@@ -2,6 +2,7 @@ import { getJobs } from "../src/lib/jobs.ts";
 import { getPublishedInsightArticles } from "../src/lib/insights.ts";
 import { closingDateHasPassed, londonDateString } from "../src/lib/vacancies.ts";
 import { parseSalaryRange, getJobPostingSchema } from "../src/lib/schema.ts";
+import { planDiscovery } from "../src/lib/discovery.ts";
 
 const jobs = await getJobs();
 const slugs = jobs.map((job) => job.slug);
@@ -91,6 +92,21 @@ for (const slug of [
   if (publishedInsights.includes(slug)) {
     throw new Error(`${slug} must stay unpublished until pay figures are verified`);
   }
+}
+
+const plan = planDiscovery([
+  { path: "/jobs/lift-service-manager-midlands", kind: "job", action: "updated" },
+  { path: "/insights/why-lift-engineers-are-difficult-to-recruit", kind: "page", action: "updated" },
+]);
+
+if (plan.mode !== "disabled" || plan.sent !== false) {
+  throw new Error("Discovery sending must stay disabled");
+}
+if (plan.indexingApi.length !== 1 || plan.indexNow.length !== 2) {
+  throw new Error("Discovery plan did not separate jobs from ordinary pages");
+}
+if (plan.indexNow.some((url) => !url.startsWith("https://www.jldrecruit.co.uk/"))) {
+  throw new Error("Discovery plan included a non-canonical URL");
 }
 
 console.log(`SEO checks passed: ${jobs.length} jobs, ${publishedInsights.length} published insights.`);
