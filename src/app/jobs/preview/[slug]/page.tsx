@@ -1,4 +1,5 @@
 import { notFound } from "next/navigation";
+import { localDevelopmentAuthorised } from "@/lib/enquiry";
 import { JobAdvert } from "@/components/JobAdvert";
 import { assertDevelopmentPreview, getPreviewVacancy, toPreviewListing } from "@/lib/dev-job-preview";
 import { createMetadata } from "@/lib/metadata";
@@ -10,7 +11,7 @@ type Props = {
 };
 
 export async function generateMetadata({ params }: Props) {
-  if (process.env.NODE_ENV !== "development") {
+  if (!localDevelopmentAuthorised()) {
     return createMetadata({
       title: "Not found",
       description: "This preview is not available.",
@@ -39,7 +40,7 @@ export async function generateMetadata({ params }: Props) {
 }
 
 export default async function DevJobPreviewPage({ params }: Props) {
-  if (process.env.NODE_ENV !== "development") notFound();
+  if (!localDevelopmentAuthorised()) notFound();
   assertDevelopmentPreview();
 
   const { slug } = await params;

@@ -1,4 +1,5 @@
 import { notFound, redirect } from "next/navigation";
+import { localDevelopmentAuthorised } from "@/lib/enquiry";
 
 export const dynamic = "force-dynamic";
 
@@ -7,7 +8,7 @@ type Props = {
 };
 
 export default async function DevJobRedirectPage({ params }: Props) {
-  if (process.env.NODE_ENV !== "development") notFound();
+  if (!localDevelopmentAuthorised()) notFound();
   const { slug } = await params;
   redirect(`/jobs/preview/${slug}`);
 }

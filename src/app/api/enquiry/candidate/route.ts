@@ -3,7 +3,6 @@ import {
   emailDocument,
   enquiryProblems,
   enquiryResponse,
-  getEnquiryToEmail,
   guardEnquiryRequest,
   honeypotFilled,
   readCurrentLocation,
@@ -20,12 +19,6 @@ import {
 
 export const runtime = "nodejs";
 
-function maskEmail(email: string) {
-  const [local, domain] = email.split("@");
-  if (!local || !domain) return email;
-  return `${local.slice(0, Math.min(2, local.length))}***@${domain}`;
-}
-
 function invalid(request: Request, error: string, reason: "invalid" | "file" = "invalid") {
   return enquiryResponse(request, {
     ok: false,
@@ -35,14 +28,8 @@ function invalid(request: Request, error: string, reason: "invalid" | "file" = "
   });
 }
 
-export async function GET() {
-  const deliversTo = getEnquiryToEmail();
-
-  return NextResponse.json({
-    available: Boolean(process.env.RESEND_API_KEY?.trim()),
-    deliversTo: maskEmail(deliversTo),
-    usingCustomInbox: Boolean(process.env.ENQUIRY_TO_EMAIL?.trim()),
-  });
+export function GET() {
+  return new NextResponse(null, { status: 404, headers: { "Cache-Control": "private, no-store" } });
 }
 
 export async function POST(request: Request) {

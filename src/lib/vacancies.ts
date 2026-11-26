@@ -1,3 +1,4 @@
+import { isHostedDeployment } from "@/lib/enquiry";
 import { closingOnForNewVacancy } from "./vacancy-lifecycle";
 
 export type VacancyStatus = "draft" | "open" | "paused" | "filled" | "closed";
@@ -190,7 +191,7 @@ export function utcDateString(date = new Date()) {
 }
 
 function hostedDeployment() {
-  return process.env.VERCEL_ENV === "production" || process.env.VERCEL_ENV === "preview";
+  return isHostedDeployment();
 }
 
 /** Calendar date in the UK, including the BST and GMT changeovers. */

@@ -1,4 +1,5 @@
 import { notFound } from "next/navigation";
+import { localDevelopmentAuthorised } from "@/lib/enquiry";
 import { JobCard } from "@/components/JobCard";
 import { SectionHeading } from "@/components/SectionHeading";
 import { assertDevelopmentPreview, getPreviewVacancies, toPreviewListing } from "@/lib/dev-job-preview";
@@ -14,7 +15,7 @@ export const metadata = createMetadata({
 });
 
 export default function DevJobsPreviewPage() {
-  if (process.env.NODE_ENV !== "development") notFound();
+  if (!localDevelopmentAuthorised()) notFound();
   assertDevelopmentPreview();
 
   const jobs = getPreviewVacancies().map(toPreviewListing);

@@ -1,9 +1,10 @@
 import { notFound } from "next/navigation";
+import { localDevelopmentAuthorised } from "@/lib/enquiry";
 import { getVacancies, type Vacancy } from "@/lib/vacancies";
 import type { JobListing } from "@/lib/jobs";
 
 export function assertDevelopmentPreview() {
-  if (process.env.NODE_ENV !== "development") {
+  if (!localDevelopmentAuthorised()) {
     notFound();
   }
 }

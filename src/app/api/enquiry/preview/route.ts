@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { localDevelopmentAuthorised } from "@/lib/enquiry";
 
 export const runtime = "nodejs";
 
@@ -7,7 +8,7 @@ function unavailable() {
 }
 
 export async function POST(request: Request) {
-  if (process.env.NODE_ENV !== "development") {
+  if (!localDevelopmentAuthorised()) {
     return unavailable();
   }
 

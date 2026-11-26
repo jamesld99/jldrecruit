@@ -1,4 +1,5 @@
 import { notFound } from "next/navigation";
+import { localDevelopmentAuthorised } from "@/lib/enquiry";
 import { createMetadata } from "@/lib/metadata";
 import { getJobs } from "@/lib/jobs";
 import { getVacancies } from "@/lib/vacancies";
@@ -16,7 +17,7 @@ export const metadata = createMetadata({
 });
 
 export default async function DevSeoPage() {
-  if (process.env.NODE_ENV !== "development") notFound();
+  if (!localDevelopmentAuthorised()) notFound();
 
   const vacancies = getVacancies();
   const publicJobs = await getJobs();

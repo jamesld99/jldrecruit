@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { navLinks, siteConfig } from "@/lib/constants";
 import { Button } from "./Button";
 import { Logo } from "./Logo";
@@ -10,11 +10,14 @@ import { Logo } from "./Logo";
 export function Header() {
   const pathname = usePathname();
   const [mobileOpen, setMobileOpen] = useState(false);
+  const menuButtonRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     if (!mobileOpen) return;
     function onKeyDown(event: KeyboardEvent) {
-      if (event.key === "Escape") setMobileOpen(false);
+      if (event.key !== "Escape") return;
+      setMobileOpen(false);
+      menuButtonRef.current?.focus();
     }
     document.addEventListener("keydown", onKeyDown);
     return () => document.removeEventListener("keydown", onKeyDown);
@@ -65,8 +68,9 @@ export function Header() {
         </div>
 
         <button
+          ref={menuButtonRef}
           type="button"
-          className="inline-flex items-center justify-center rounded-lg p-2 text-brand-700 hover:bg-brand-50 lg:hidden"
+          className="inline-flex items-center justify-center rounded-lg p-2 text-brand-700 hover:bg-brand-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 lg:hidden"
           onClick={() => setMobileOpen(!mobileOpen)}
           aria-expanded={mobileOpen}
           aria-label="Toggle navigation menu"
