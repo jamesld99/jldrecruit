@@ -1,7 +1,8 @@
 import type { NextConfig } from "next";
 
-// Inline scripts stay allowed because Next.js and the JSON-LD blocks need them.
-// A nonce policy would force every page to be dynamic and can drop structured data.
+// Inline script elements stay allowed because Next.js and the JSON-LD blocks need them.
+// A nonce would have to be added to every JSON-LD script or Google can ignore it.
+// script-src-attr blocks inline event handlers. object-src blocks plugins.
 const nextConfig: NextConfig = {
   reactStrictMode: true,
   async headers() {
@@ -25,6 +26,8 @@ const nextConfig: NextConfig = {
               "img-src 'self' data: https:",
               "font-src 'self'",
               "connect-src 'self' https://vitals.vercel-insights.com https://va.vercel-scripts.com",
+              "object-src 'none'",
+              "script-src-attr 'none'",
               "frame-ancestors 'self'",
               "base-uri 'self'",
               "form-action 'self'",

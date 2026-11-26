@@ -8,7 +8,7 @@ import {
 } from "@/lib/discovery";
 import { closingDateHasPassed, getVacancies, londonDateString } from "@/lib/vacancies";
 
-export async function POST(request: Request) {
+async function runScheduledCheck(request: Request) {
   const secret = process.env.CRON_SECRET;
 
   if (!secret) {
@@ -48,4 +48,12 @@ export async function POST(request: Request) {
     expired: expired.filter((record) => closingDateHasPassed(record.version.replace("expired-", ""), today)).length,
     discovery: { sent: delivery.sent, planned: plan.indexingApi.length },
   });
+}
+
+export function GET(request: Request) {
+  return runScheduledCheck(request);
+}
+
+export function POST(request: Request) {
+  return runScheduledCheck(request);
 }

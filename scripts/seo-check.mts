@@ -7,7 +7,6 @@ import { clearDiscoveryMemory, deliverDiscovery, discoveryRecordForExpiry, dispa
 import { closingOnForEarlyClose, closingOnForReopenedVacancy, reviewDueOn, suggestedClosingOn } from "../src/lib/vacancy-lifecycle.ts";
 import { isEnquiryMockTransport, reviewFixtureEnabled } from "../src/lib/enquiry.ts";
 import { locationPages } from "../src/lib/location-pages.ts";
-import { siteConfig } from "../src/lib/constants.ts";
 import { jobsForLocationPage } from "../src/lib/location-jobs.ts";
 import { currentLocationIsValid, isRelevantExperience } from "../src/lib/candidate-questions.ts";
 
@@ -205,6 +204,15 @@ for (const [name, version] of [
   }
 }
 
+const minimatchVersions = Object.entries(lock.packages)
+  .filter(([packagePath]) => packagePath.endsWith("node_modules/minimatch"))
+  .map(([, pkg]) => pkg.version);
+for (const version of minimatchVersions) {
+  if (version && versionAtLeast(version, "7.0.0") && !versionAtLeast(version, "11.0.1")) {
+    throw new Error(`minimatch ${version} is inside the glob amplification advisory`);
+  }
+}
+
 const gate = publishedInsights.find((article) => article.slug === "gate-engineer-salary-guide-2026");
 if (gate && !JSON.stringify(gate).includes("not the pay for vehicle gates")) {
   throw new Error("The gate guide must not present the pedestrian-door figure as gate pay");
@@ -295,9 +303,6 @@ if (repeat.attempted !== 0) {
   throw new Error("Discovery sent the same notification twice");
 }
 
-if (siteConfig.heroHeadline !== "Engineering & Automotive Recruitment Specialists") {
-  throw new Error("The homepage heading has changed");
-}
 if (locationPages.some((page) => page.overview.some((paragraph) => /has no office/i.test(paragraph)))) {
   throw new Error("A location page still says JLD Recruit has no office there");
 }

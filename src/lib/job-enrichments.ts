@@ -78,7 +78,7 @@ export const jobEnrichments: JobEnrichment[] = [
     title: "Motor Vehicle Technician",
     location: "Bournemouth",
     region: "Dorset",
-    salary: "£33,000 – £40,000",
+    salary: "£32,000 to £40,000",
     sector: "Automotive",
     type: "Permanent",
     summary:

@@ -23,6 +23,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     "/how-it-works",
     "/privacy-policy",
     "/terms-of-use",
+    "/company-information",
   ];
 
   const recruitmentRoutes = recruitmentPages.map(

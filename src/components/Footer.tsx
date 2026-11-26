@@ -118,6 +118,12 @@ export function Footer() {
               >
                 Terms of Use
               </Link>
+              <Link
+                href="/company-information"
+                className="text-brand-300 transition-colors hover:text-white"
+              >
+                Company Information
+              </Link>
             </div>
           </div>
           <p className="text-sm text-brand-300">
