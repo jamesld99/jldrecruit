@@ -189,13 +189,14 @@ export function utcDateString(date = new Date()) {
   return date.toISOString().slice(0, 10);
 }
 
+function hostedDeployment() {
+  return process.env.VERCEL_ENV === "production" || process.env.VERCEL_ENV === "preview";
+}
+
 /** Calendar date in the UK, including the BST and GMT changeovers. */
 export function londonDateString(date?: Date) {
-  const override = !date ? process.env.VACANCY_CLOCK : undefined;
+  const override = !date && !hostedDeployment() ? process.env.VACANCY_CLOCK : undefined;
   if (override) {
-    if (process.env.VERCEL_ENV === "production") {
-      throw new Error("VACANCY_CLOCK must not be set on the live website.");
-    }
     if (!/^\d{4}-\d{2}-\d{2}$/.test(override)) {
       throw new Error("VACANCY_CLOCK must be a YYYY-MM-DD date.");
     }
@@ -300,10 +301,7 @@ export const LOCAL_EXPIRY_FIXTURE_SLUG = "synthetic-expiry-fixture";
  * and it refuses to load when Vercel marks the deployment as production.
  */
 function localExpiryFixture(): Vacancy | null {
-  if (process.env.VACANCY_EXPIRY_FIXTURE !== "local") return null;
-  if (process.env.VERCEL_ENV === "production") {
-    throw new Error("The local expiry fixture must not be enabled on the live website.");
-  }
+  if (process.env.VACANCY_EXPIRY_FIXTURE !== "local" || hostedDeployment()) return null;
 
   const closingOn = process.env.VACANCY_FIXTURE_CLOSING ?? "2026-11-26";
   if (!/^\d{4}-\d{2}-\d{2}$/.test(closingOn)) {
@@ -314,8 +312,8 @@ function localExpiryFixture(): Vacancy | null {
     id: "jld-fixture",
     displayOrder: 1000,
     slug: LOCAL_EXPIRY_FIXTURE_SLUG,
-    title: "Synthetic expiry fixture",
-    sector: "Engineering",
+    title: "Vehicle Technician",
+    sector: "Automotive",
     location: "Plymouth",
     region: "Devon",
     salary: "£30,000",

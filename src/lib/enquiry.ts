@@ -6,8 +6,13 @@ export function isEnquiryTestMode() {
   return process.env.NODE_ENV === "development";
 }
 
-/** Local synthetic submissions only. Production stays on the normal mail path. */
+export function isHostedDeployment() {
+  return process.env.VERCEL_ENV === "production" || process.env.VERCEL_ENV === "preview";
+}
+
+/** Local synthetic submissions only. A hosted Vercel deployment ignores this switch. */
 export function isEnquiryMockTransport() {
+  if (isHostedDeployment()) return false;
   return process.env.ENQUIRY_TRANSPORT === "mock";
 }
 

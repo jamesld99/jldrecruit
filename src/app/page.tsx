@@ -15,7 +15,7 @@ import { getJobs } from "@/lib/jobs";
 import { createMetadata } from "@/lib/metadata";
 import { getWebPageSchema } from "@/lib/schema";
 
-export const revalidate = 300;
+export const dynamic = "force-dynamic";
 
 export const metadata = createMetadata({
   title: "Engineering & Automotive Recruitment UK | JLD Recruit",

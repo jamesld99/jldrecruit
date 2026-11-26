@@ -186,6 +186,8 @@ export async function dispatchDiscovery(
   let attempted = 0;
 
   for (const request of requests) {
+    const key = `${request.service}|${JSON.stringify(request.body)}`;
+    if (completedDiscoveryKeys.has(key)) continue;
     let status = 0;
     for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
       attempted += 1;
@@ -197,14 +199,45 @@ export async function dispatchDiscovery(
     if (status < 200 || status >= 300) {
       return { sent: false as const, attempted, results };
     }
+    completedDiscoveryKeys.add(key);
   }
 
-  return { sent: requests.length > 0, attempted, results };
+  return { sent: results.length > 0 && results.every((result) => result.status >= 200 && result.status < 300), attempted, results };
 }
 
-export async function deliverDiscovery() {
-  if (process.env.DISCOVERY_SEND === "approved") {
-    throw new Error("Live discovery sending is not enabled on this branch.");
+const completedDiscoveryKeys = new Set<string>();
+
+export function clearDiscoveryMemory() {
+  completedDiscoveryKeys.clear();
+}
+
+function hostedDeployment() {
+  return process.env.VERCEL_ENV === "production" || process.env.VERCEL_ENV === "preview";
+}
+
+/**
+ * Runs the full notification path only when a caller supplies a transport.
+ * A Vercel deployment never uses that transport, and this function does not call fetch.
+ */
+export async function deliverDiscovery(
+  plan?: DiscoveryPlan,
+  options?: {
+    transport?: DiscoveryTransport;
+    approved?: boolean;
+    indexNowKey?: string;
+    sleep?: (ms: number) => Promise<void>;
+    maxAttempts?: number;
   }
-  return { sent: false as const, attempted: 0 };
+) {
+  if (!plan || !options?.transport || hostedDeployment()) {
+    return { sent: false as const, attempted: 0, blocked: true as const };
+  }
+
+  const result = await dispatchDiscovery(plan, options.transport, {
+    approved: options.approved === true,
+    indexNowKey: options.indexNowKey,
+    sleep: options.sleep,
+    maxAttempts: options.maxAttempts,
+  });
+  return { ...result, blocked: false as const };
 }

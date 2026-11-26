@@ -35,7 +35,7 @@ export function createMetadata({
   return {
     title: fullTitle,
     description,
-    applicationName: siteConfig.legalName,
+    applicationName: siteConfig.shortName,
     keywords: [...defaultKeywords, ...keywords],
     metadataBase: new URL(siteConfig.url),
     alternates: {
@@ -43,7 +43,7 @@ export function createMetadata({
     },
     appleWebApp: {
       capable: true,
-      title: siteConfig.legalName,
+      title: siteConfig.shortName,
       statusBarStyle: "default",
     },
     openGraph: {

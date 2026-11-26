@@ -1,4 +1,5 @@
 import { notFound } from "next/navigation";
+import { connection } from "next/server";
 import {
   SeoLandingPage,
   createSeoMetadata,
@@ -6,17 +7,16 @@ import {
 } from "@/components/SeoLandingPage";
 import { getJobs } from "@/lib/jobs";
 import { jobsForLocationPage } from "@/lib/location-jobs";
-import { getLocationPage, locationPages } from "@/lib/location-pages";
+import { getLocationPage } from "@/lib/location-pages";
+
+export const dynamic = "force-dynamic";
 
 type Props = {
   params: Promise<{ slug: string }>;
 };
 
-export async function generateStaticParams() {
-  return locationPages.map((page) => ({ slug: page.slug }));
-}
-
 export async function generateMetadata({ params }: Props) {
+  await connection();
   const { slug } = await params;
   const page = getLocationPage(slug);
   if (!page) return {};
@@ -41,6 +41,7 @@ export async function generateMetadata({ params }: Props) {
 }
 
 export default async function LocationPage({ params }: Props) {
+  await connection();
   const { slug } = await params;
   const page = getLocationPage(slug);
 

@@ -1,9 +1,13 @@
 import { siteConfig } from "@/lib/constants";
+import { deliverDiscovery, discoveryRecordForExpiry, planDiscovery, type LiveJobCheck } from "@/lib/discovery";
 import {
   assertVacancyDataset,
+  closingDateHasPassed,
   getPublishableVacancies,
   getPublicVacancySlugs,
+  getVacancies,
   getVacancyBySlug,
+  londonDateString,
   type PayFrequency,
   type Vacancy,
   type VacancyStatus,
@@ -108,8 +112,36 @@ function toListing(vacancy: Vacancy): JobListing {
   };
 }
 
+let latestExpiryPlan = 0;
+
+export function latestExpiryNotifications() {
+  return latestExpiryPlan;
+}
+
+/** Plans removal notifications for vacancies whose closing date has passed. It does not send them. */
+export async function publishExpiryEvents() {
+  const today = londonDateString();
+  const expired = getVacancies()
+    .map((vacancy) => discoveryRecordForExpiry(vacancy.slug, vacancy.closingOn, today))
+    .filter((record) => record !== null);
+  latestExpiryPlan = expired.length;
+  if (expired.length === 0) return;
+
+  const live: Record<string, LiveJobCheck> = {};
+  for (const record of expired) {
+    const vacancy = getVacancyBySlug(record.path.replace("/jobs/", ""));
+    live[record.path] = {
+      status: 200,
+      noindex: !vacancy || vacancy.status !== "open" || closingDateHasPassed(vacancy.closingOn, today),
+      hasJobPosting: false,
+    };
+  }
+  await deliverDiscovery(planDiscovery(expired, live));
+}
+
 export async function getJobs(): Promise<JobListing[]> {
   assertVacancyDataset();
+  await publishExpiryEvents();
 
   return getPublishableVacancies()
     .map(toListing)
@@ -118,6 +150,7 @@ export async function getJobs(): Promise<JobListing[]> {
 
 export async function getJobBySlug(slug: string) {
   assertVacancyDataset();
+  await publishExpiryEvents();
   const vacancy = getVacancyBySlug(slug);
 
   if (!vacancy || vacancy.status === "draft") {

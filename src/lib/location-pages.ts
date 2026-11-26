@@ -17,7 +17,7 @@ export type LocationPageContent = {
 };
 
 function locationCoverageNote(location: string): string {
-  return `${ukWideMessage} While this page focuses on ${location}, JLD Recruit works UK-wide — we are not a local-only agency.`;
+  return `${ukWideMessage} JLD Recruit has no office in ${location}. James handles the enquiry directly.`;
 }
 
 function acrossRegionPhrase(location: string, region: string) {

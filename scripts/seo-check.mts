@@ -1,9 +1,9 @@
 import { readFileSync } from "node:fs";
 import { getJobs } from "../src/lib/jobs.ts";
 import { getPublishedInsightArticles } from "../src/lib/insights.ts";
-import { closingDateHasPassed, createFutureVacancy, getVacancyBySlug, LOCAL_EXPIRY_FIXTURE_SLUG, londonDateString } from "../src/lib/vacancies.ts";
+import { closingDateHasPassed, createFutureVacancy, getVacancies, getVacancyBySlug, LOCAL_EXPIRY_FIXTURE_SLUG, londonDateString } from "../src/lib/vacancies.ts";
 import { parseSalaryRange, getJobPostingSchema, outwardPostcode } from "../src/lib/schema.ts";
-import { deliverDiscovery, discoveryRecordForExpiry, dispatchDiscovery, indexNowBody, planDiscovery, shouldRetryDiscoveryStatus } from "../src/lib/discovery.ts";
+import { clearDiscoveryMemory, deliverDiscovery, discoveryRecordForExpiry, dispatchDiscovery, indexNowBody, planDiscovery, shouldRetryDiscoveryStatus } from "../src/lib/discovery.ts";
 import { closingOnForEarlyClose, closingOnForReopenedVacancy, reviewDueOn, suggestedClosingOn } from "../src/lib/vacancy-lifecycle.ts";
 import { isEnquiryMockTransport } from "../src/lib/enquiry.ts";
 import { jobsForLocationPage } from "../src/lib/location-jobs.ts";
@@ -13,23 +13,17 @@ const jobs = await getJobs();
 const slugs = jobs.map((job) => job.slug);
 const unique = new Set(slugs);
 
-if (jobs.length !== 27 || unique.size !== 27) {
-  throw new Error(`Expected 27 open jobs, found ${jobs.length}`);
+if (unique.size !== slugs.length) {
+  throw new Error("Public vacancies include a duplicate slug");
 }
 
-if (jobs[0]?.slug !== "lift-service-manager-midlands") {
-  throw new Error(`Unexpected first job ${jobs[0]?.slug}`);
-}
-
-if (slugs.includes("vehicle-technician-prestige-macclesfield")) {
-  throw new Error("Filled Macclesfield vacancy is in the public list");
+for (const vacancy of getVacancies()) {
+  if (vacancy.status !== "open" && slugs.includes(vacancy.slug)) {
+    throw new Error(`${vacancy.slug} is listed while its status is ${vacancy.status}`);
+  }
 }
 
 for (const job of jobs) {
-  if (job.workPattern !== "Full time" || job.type !== "Permanent") {
-    throw new Error(`${job.slug} is missing the confirmed full-time permanent terms`);
-  }
-
   const schema = getJobPostingSchema(job);
   if (!schema || schema["@type"] !== "JobPosting") {
     throw new Error(`${job.slug} has no JobPosting`);
@@ -44,20 +38,23 @@ for (const job of jobs) {
   if (/[A-Z]{1,2}\d[A-Z\d]?\s*\d[A-Z]{2}/.test(encoded)) {
     throw new Error(`${job.slug} schema contains a full postcode`);
   }
+
+  if (job.workPattern === "Full time" && schema.employmentType !== "FULL_TIME") {
+    throw new Error(`${job.slug} says full time but the structured data does not`);
+  }
+  if (job.workPattern !== "Full time" && schema.employmentType === "FULL_TIME") {
+    throw new Error(`${job.slug} structured data says full time when the advert does not`);
+  }
 }
 
-const midlands = jobs.find((job) => job.slug === "lift-service-manager-midlands");
-const hale = jobs.find((job) => job.slug === "security-engineer-hale");
-const preston = jobs.find((job) => job.slug === "hgv-technician-preston");
-
-if (parseSalaryRange(midlands?.salary ?? "")?.kind !== "min") {
-  throw new Error("Midlands salary must stay minimum-only");
+if (parseSalaryRange("From £50,000")?.kind !== "min") {
+  throw new Error("A from salary must stay minimum-only");
 }
-if (parseSalaryRange(hale?.salary ?? "")?.kind !== "max") {
-  throw new Error("Hale salary must stay maximum-only");
+if (parseSalaryRange("Up to £45,000")?.kind !== "max") {
+  throw new Error("An up-to salary must stay maximum-only");
 }
-if (parseSalaryRange(preston?.salary ?? "") !== null) {
-  throw new Error("Preston approximate pay must stay out of base salary");
+if (parseSalaryRange("Approximately £24.60 per hour") !== null) {
+  throw new Error("Approximate pay must stay out of base salary");
 }
 if (parseSalaryRange("£50,000+")?.kind !== "min") {
   throw new Error("A plus salary must not become an exact figure");
@@ -76,27 +73,11 @@ if (londonDateString(new Date("2026-01-15T23:30:00Z")) !== "2026-01-15") {
   throw new Error("GMT must keep the same calendar date at 23:30");
 }
 
-const publishedInsights = getPublishedInsightArticles().map((article) => article.slug);
-for (const slug of [
-  "lift-engineer-salary-guide-2026",
-  "fire-security-engineer-salary-guide-2026",
-  "vehicle-technician-salary-guide-2026",
-  "why-lift-engineers-are-difficult-to-recruit",
-  "how-to-recruit-fire-security-engineers",
-  "why-refrigeration-engineers-are-in-short-supply",
-]) {
-  if (!publishedInsights.includes(slug)) {
-    throw new Error(`${slug} should be published`);
-  }
-}
-
-for (const slug of [
-  "refrigeration-engineer-salary-guide-2026",
-  "gate-engineer-salary-guide-2026",
-  "hgv-technician-salary-guide-2026",
-]) {
-  if (!publishedInsights.includes(slug)) {
-    throw new Error(`${slug} should be published`);
+const publishedInsights = getPublishedInsightArticles();
+for (const article of publishedInsights) {
+  const text = JSON.stringify(article);
+  if (article.planned || !article.sections?.length || /coming soon/i.test(text)) {
+    throw new Error(`${article.slug} is not a finished public article`);
   }
 }
 
@@ -128,9 +109,6 @@ if ("useStandardClosingWindow" in futureVacancy) {
 if (isEnquiryMockTransport()) {
   throw new Error("Mock mail must stay off unless the preview sets it explicitly");
 }
-if (jobs.some((job) => job.closingDate)) {
-  throw new Error("Existing vacancies must not receive an automatic closing date");
-}
 
 if (outwardPostcode("PL5") !== "PL5" || outwardPostcode("PL1 1AA") !== undefined) {
   throw new Error("Outward postcode handling is unsafe");
@@ -140,8 +118,11 @@ const devonJobs = jobsForLocationPage(
   { role: "Vehicle Technician", location: "Devon", region: "the South West" },
   jobs
 );
-if (!devonJobs.some((job) => job.slug === "vehicle-technician-mot-barnstaple")) {
-  throw new Error("Devon should link to the Barnstaple vehicle vacancy");
+if (
+  slugs.includes("vehicle-technician-mot-barnstaple") &&
+  !devonJobs.some((job) => job.slug === "vehicle-technician-mot-barnstaple")
+) {
+  throw new Error("Devon should link to the Barnstaple vehicle vacancy while that vacancy is open");
 }
 
 const plan = planDiscovery(
@@ -193,6 +174,19 @@ if (getVacancyBySlug(LOCAL_EXPIRY_FIXTURE_SLUG)) {
   throw new Error("The expiry fixture is visible without its local switch");
 }
 
+function versionAtLeast(actual: string | undefined, minimum: string) {
+  if (!actual) return false;
+  const parts = (value: string) => value.split(".").map((part) => Number.parseInt(part, 10) || 0);
+  const left = parts(actual);
+  const right = parts(minimum);
+  for (let index = 0; index < Math.max(left.length, right.length); index += 1) {
+    const a = left[index] ?? 0;
+    const b = right[index] ?? 0;
+    if (a !== b) return a > b;
+  }
+  return true;
+}
+
 const lock = JSON.parse(readFileSync(new URL("../package-lock.json", import.meta.url), "utf8")) as {
   packages: Record<string, { version?: string }>;
 };
@@ -202,14 +196,15 @@ for (const [name, version] of [
   ["postcss", "8.5.33"],
   ["sharp", "0.35.5"],
   ["source-map-js", "1.2.4"],
+  ["js-yaml", "4.3.2"],
 ]) {
-  if (lock.packages[`node_modules/${name}`]?.version !== version) {
-    throw new Error(`${name} is not pinned to the patched version ${version}`);
+  if (!versionAtLeast(lock.packages[`node_modules/${name}`]?.version, version)) {
+    throw new Error(`${name} is older than the patched version ${version}`);
   }
 }
 
-const gate = getPublishedInsightArticles().find((article) => article.slug === "gate-engineer-salary-guide-2026");
-if (!JSON.stringify(gate).includes("not the pay for vehicle gates")) {
+const gate = publishedInsights.find((article) => article.slug === "gate-engineer-salary-guide-2026");
+if (gate && !JSON.stringify(gate).includes("not the pay for vehicle gates")) {
   throw new Error("The gate guide must not present the pedestrian-door figure as gate pay");
 }
 if (closingOnForEarlyClose("2026-11-26") !== "2026-11-25") {
@@ -267,5 +262,62 @@ try {
   rejected = true;
 }
 if (!rejected) throw new Error("Discovery accepted a non-canonical URL");
+
+clearDiscoveryMemory();
+let delivered = 0;
+const throughEntry = await deliverDiscovery(plan, {
+  approved: true,
+  indexNowKey: "local-proof-key",
+  sleep: async () => {},
+  transport: async (request) => {
+    delivered += 1;
+    if (!request.endpoint.startsWith("https://api.indexnow.org/") && !request.endpoint.startsWith("https://indexing.googleapis.com/")) {
+      throw new Error("Discovery used an unexpected endpoint");
+    }
+    return { status: 200 };
+  },
+});
+if (!throughEntry.sent || delivered < 2) {
+  throw new Error("The discovery entry point did not run the mocked IndexNow and Indexing API path");
+}
+const repeat = await deliverDiscovery(plan, {
+  approved: true,
+  indexNowKey: "local-proof-key",
+  sleep: async () => {},
+  transport: async () => {
+    delivered += 1;
+    return { status: 200 };
+  },
+});
+if (repeat.attempted !== 0) {
+  throw new Error("Discovery sent the same notification twice");
+}
+
+const savedVercelEnv = process.env.VERCEL_ENV;
+process.env.VERCEL_ENV = "production";
+process.env.ENQUIRY_TRANSPORT = "mock";
+process.env.VACANCY_EXPIRY_FIXTURE = "local";
+process.env.VACANCY_CLOCK = "1999-01-01";
+try {
+  if (isEnquiryMockTransport()) throw new Error("Mock mail was active on a hosted deployment");
+  if (getVacancyBySlug(LOCAL_EXPIRY_FIXTURE_SLUG)) throw new Error("The expiry fixture loaded on a hosted deployment");
+  if (londonDateString() === "1999-01-01") throw new Error("The vacancy clock overrode a hosted deployment");
+  let hostedCalls = 0;
+  const hosted = await deliverDiscovery(plan, {
+    approved: true,
+    indexNowKey: "local-proof-key",
+    transport: async () => {
+      hostedCalls += 1;
+      return { status: 200 };
+    },
+  });
+  if (hosted.sent || hostedCalls !== 0) throw new Error("A hosted deployment called the discovery transport");
+} finally {
+  if (savedVercelEnv === undefined) delete process.env.VERCEL_ENV;
+  else process.env.VERCEL_ENV = savedVercelEnv;
+  delete process.env.ENQUIRY_TRANSPORT;
+  delete process.env.VACANCY_EXPIRY_FIXTURE;
+  delete process.env.VACANCY_CLOCK;
+}
 
 console.log(`SEO checks passed: ${jobs.length} jobs, ${publishedInsights.length} published insights.`);

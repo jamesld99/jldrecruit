@@ -5,6 +5,8 @@ import { locationPages } from "@/lib/location-pages";
 import { getPublishedInsightArticles } from "@/lib/insights";
 import { recruitmentPages } from "@/lib/recruitment-pages";
 
+export const dynamic = "force-dynamic";
+
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const jobs = await getJobs();
   const staticRoutes = [
@@ -31,7 +33,6 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   );
   const insightEntries = getPublishedInsightArticles().map((article) => ({
     url: `${siteConfig.url}/insights/${article.slug}`,
-    lastModified: "2026-11-26",
     changeFrequency: "monthly" as const,
     priority: 0.8,
   }));
@@ -49,7 +50,6 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
 
   const jobEntries = jobs.map((job) => ({
     url: `${siteConfig.url}/jobs/${job.slug}`,
-    ...(job.postedDate ? { lastModified: job.postedDate } : {}),
     changeFrequency: "weekly" as const,
     priority: 0.8,
   }));

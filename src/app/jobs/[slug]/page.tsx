@@ -1,16 +1,17 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { connection } from "next/server";
 import { Button } from "@/components/Button";
 import { CTASection } from "@/components/CTASection";
 import { JobAdvert } from "@/components/JobAdvert";
 import { SchemaScript } from "@/components/SchemaScript";
 import { isEnquiryTestMode } from "@/lib/enquiry";
-import { getJobBySlug, getPublicJobSlugs, jobAdvertIsComplete, type JobListing } from "@/lib/jobs";
+import { getJobBySlug, jobAdvertIsComplete, type JobListing } from "@/lib/jobs";
 import { closingDateHasPassed } from "@/lib/vacancies";
 import { createMetadata } from "@/lib/metadata";
 import { getBreadcrumbSchema, getJobPostingSchema } from "@/lib/schema";
 
-export const revalidate = 300;
+export const dynamic = "force-dynamic";
 
 type Props = {
   params: Promise<{ slug: string }>;
@@ -41,12 +42,8 @@ function unavailableCopy(status: JobListing["status"]) {
   };
 }
 
-export async function generateStaticParams() {
-  const slugs = await getPublicJobSlugs();
-  return slugs.map((slug) => ({ slug }));
-}
-
 export async function generateMetadata({ params }: Props) {
+  await connection();
   const { slug } = await params;
   const job = await getJobBySlug(slug);
   if (!job) return {};
@@ -68,6 +65,7 @@ export async function generateMetadata({ params }: Props) {
 }
 
 export default async function JobDetailPage({ params }: Props) {
+  await connection();
   const { slug } = await params;
   const job = await getJobBySlug(slug);
 

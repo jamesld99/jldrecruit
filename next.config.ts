@@ -1,5 +1,7 @@
 import type { NextConfig } from "next";
 
+// Inline scripts stay allowed because Next.js and the JSON-LD blocks need them.
+// A nonce policy would force every page to be dynamic and can drop structured data.
 const nextConfig: NextConfig = {
   reactStrictMode: true,
   async headers() {

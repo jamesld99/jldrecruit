@@ -1,5 +1,6 @@
 export const siteConfig = {
   name: "JLD Recruit Ltd",
+  shortName: "JLD Recruit",
   legalName: "JLD Recruit Ltd",
   tagline:
     "Specialist Recruitment for Lift Engineering, Fire & Security, Gate & Door, Refrigeration, Automotive & HGV Businesses",
@@ -43,11 +44,16 @@ export const navLinks = [
 ];
 
 export const footerExploreLinks = [
+  { href: "/", label: "Home" },
+  { href: "/employers", label: "Employers" },
+  { href: "/job-seekers", label: "Job Seekers" },
+  { href: "/jobs", label: "Current Jobs" },
   { href: "/uk-coverage", label: "UK Coverage" },
   { href: "/how-it-works", label: "How It Works" },
   { href: "/sectors", label: "Sectors" },
-  { href: "/insights", label: "Insights" },
-  { href: "/jobs", label: "Current Jobs" },
+  { href: "/about", label: "About" },
+  { href: "/contact", label: "Contact" },
+  { href: "/insights", label: "Recruitment Insights" },
   { href: "/services/permanent-recruitment", label: "Permanent Recruitment" },
 ];
 

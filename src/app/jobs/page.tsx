@@ -6,7 +6,7 @@ import { getJobs } from "@/lib/jobs";
 import { createMetadata } from "@/lib/metadata";
 import { getBreadcrumbSchema, getJobListSchema, getWebPageSchema } from "@/lib/schema";
 
-export const revalidate = 300;
+export const dynamic = "force-dynamic";
 
 export const metadata = createMetadata({
   title: "Current Jobs & Vacancies",
