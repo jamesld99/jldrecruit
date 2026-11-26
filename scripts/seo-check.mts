@@ -12,6 +12,7 @@ import { compareAndSwapDiscoveryState, establishDiscoveryState, readDiscoverySta
 import { reviewsFetchEnabled } from "../src/lib/enquiry.ts";
 import { closingOnForEarlyClose, closingOnForReopenedVacancy, reviewDueOn, suggestedClosingOn } from "../src/lib/vacancy-lifecycle.ts";
 import { isEnquiryMockTransport, localDevelopmentAuthorised, reviewFixtureEnabled } from "../src/lib/enquiry.ts";
+import { sendEnquiryEmail } from "../src/lib/enquiry-server.ts";
 import { locationPages } from "../src/lib/location-pages.ts";
 import { jobsForLocationPage } from "../src/lib/location-jobs.ts";
 import { currentLocationIsValid, isRelevantExperience } from "../src/lib/candidate-questions.ts";
@@ -742,6 +743,36 @@ try {
   delete process.env.DISCOVERY_GOOGLE;
   await rm(ledgerDirectory, { recursive: true, force: true });
 }
+
+const savedTransport = process.env.ENQUIRY_TRANSPORT;
+const savedResend = process.env.RESEND_API_KEY;
+delete process.env.ENQUIRY_TRANSPORT;
+process.env.RESEND_API_KEY = "local-proof-key";
+const isolatedMessage = {
+  subject: "Synthetic isolated transport",
+  replyTo: "jordan.example@example.com",
+  text: "Synthetic body",
+  html: "<p>Synthetic body</p>",
+};
+let isolatedSeen: { from: string; to: string[]; replyTo: string; subject: string } | undefined;
+const isolatedAccepted = await sendEnquiryEmail(isolatedMessage, async (sent) => {
+  isolatedSeen = sent;
+  return {};
+});
+if (!isolatedAccepted.ok || !isolatedSeen?.from.includes("jldrecruit.co.uk") || isolatedSeen.replyTo !== isolatedMessage.replyTo) {
+  throw new Error("An accepted isolated transport did not keep the enquiry");
+}
+const isolatedRejected = await sendEnquiryEmail(isolatedMessage, async () => ({ error: { name: "synthetic" } }));
+if ("ok" in isolatedRejected && isolatedRejected.ok) throw new Error("A provider failure was reported as success");
+delete process.env.RESEND_API_KEY;
+const isolatedMissing = await sendEnquiryEmail(isolatedMessage, async () => {
+  throw new Error("A missing provider key called the transport");
+});
+if (!("error" in isolatedMissing)) throw new Error("A missing provider key was treated as success");
+if (savedResend === undefined) delete process.env.RESEND_API_KEY;
+else process.env.RESEND_API_KEY = savedResend;
+if (savedTransport === undefined) delete process.env.ENQUIRY_TRANSPORT;
+else process.env.ENQUIRY_TRANSPORT = savedTransport;
 
 const savedReviewKey = process.env.GOOGLE_PLACES_API_KEY;
 process.env.GOOGLE_PLACES_API_KEY = "local-proof-key";
