@@ -2,7 +2,6 @@ import { createSign } from "node:crypto";
 import { isHostedDeployment } from "@/lib/enquiry";
 import {
   emptyLedger,
-  hasReceipt,
   readLedger,
   rememberReceipt,
   rollbackReceipts,
