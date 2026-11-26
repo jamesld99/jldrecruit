@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { Resend } from "resend";
 import { CURRENT_LOCATION_ERROR, currentLocationIsValid, isRelevantExperience } from "@/lib/candidate-questions";
 import { siteConfig } from "@/lib/constants";
-import { isEnquiryMockTransport } from "@/lib/enquiry";
+import { isEnquiryMockTransport, isHostedDeployment } from "@/lib/enquiry";
 import { MAX_CV_BYTES, MAX_REQUEST_BYTES } from "@/lib/enquiry-limits";
 
 const ALLOWED_CV_EXTENSIONS = [".pdf", ".doc", ".docx"] as const;
@@ -79,10 +79,10 @@ const MAX_RATE_KEYS = 500;
 const recentSubmissions = new Map<string, number[]>();
 
 function clientAddress(request: Request) {
+  if (!isHostedDeployment()) return "local";
   const platform = request.headers.get("x-vercel-forwarded-for")?.split(",")[0]?.trim();
-  if (platform) return platform.slice(0, 80);
-  if (process.env.VERCEL) return "unknown";
-  return "local";
+  if (!platform) return "unknown";
+  return platform.slice(0, 80);
 }
 
 function rememberSubmission(address: string, now: number) {

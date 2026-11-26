@@ -1,5 +1,5 @@
 import { createSign } from "node:crypto";
-import { isHostedDeployment } from "@/lib/enquiry";
+import { localQaAuthorised } from "@/lib/enquiry";
 import {
   emptyLedger,
   readLedger,
@@ -274,7 +274,7 @@ export function clearDiscoveryMemory() {
 }
 
 function hostedDeployment() {
-  return isHostedDeployment();
+  return !localQaAuthorised();
 }
 
 /**

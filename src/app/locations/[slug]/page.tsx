@@ -6,7 +6,7 @@ import {
   type SeoLandingContent,
 } from "@/components/SeoLandingPage";
 import { getJobs } from "@/lib/jobs";
-import { jobsForLocationPage } from "@/lib/location-jobs";
+import { jobsForLocationPage, vacancyIsInArea } from "@/lib/location-jobs";
 import { getLocationPage, locationPages } from "@/lib/location-pages";
 
 export const dynamic = "force-dynamic";
@@ -48,8 +48,7 @@ export default async function LocationPage({ params }: Props) {
   if (!page) notFound();
 
   const matches = jobsForLocationPage(page, await getJobs());
-  const place = page.location.toLowerCase();
-  const based = matches.filter((job) => job.location.toLowerCase().includes(place));
+  const based = matches.filter((job) => vacancyIsInArea(page, job));
   const nearby = matches.filter((job) => !based.includes(job));
   const vacancyLink = (job: (typeof matches)[number]) => ({
     title: job.title,

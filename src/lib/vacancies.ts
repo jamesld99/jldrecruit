@@ -1,4 +1,4 @@
-import { isHostedDeployment } from "@/lib/enquiry";
+import { localQaAuthorised } from "@/lib/enquiry";
 import { closingOnForNewVacancy } from "./vacancy-lifecycle";
 
 export type VacancyStatus = "draft" | "open" | "paused" | "filled" | "closed";
@@ -190,13 +190,13 @@ export function utcDateString(date = new Date()) {
   return date.toISOString().slice(0, 10);
 }
 
-function hostedDeployment() {
-  return isHostedDeployment();
+function localQaAllowsFixtures() {
+  return localQaAuthorised();
 }
 
 /** Calendar date in the UK, including the BST and GMT changeovers. */
 export function londonDateString(date?: Date) {
-  const override = !date && !hostedDeployment() ? process.env.VACANCY_CLOCK : undefined;
+  const override = !date && localQaAllowsFixtures() ? process.env.VACANCY_CLOCK : undefined;
   if (override) {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(override)) {
       throw new Error("VACANCY_CLOCK must be a YYYY-MM-DD date.");
@@ -308,7 +308,7 @@ export const LOCAL_EXPIRY_FIXTURE_SLUG = "synthetic-expiry-fixture";
  * and it refuses to load when Vercel marks the deployment as production.
  */
 function localExpiryFixture(): Vacancy | null {
-  if (process.env.VACANCY_EXPIRY_FIXTURE !== "local" || hostedDeployment()) return null;
+  if (process.env.VACANCY_EXPIRY_FIXTURE !== "local" || !localQaAllowsFixtures()) return null;
 
   const closingOn = process.env.VACANCY_FIXTURE_CLOSING ?? "2026-11-26";
   if (!/^\d{4}-\d{2}-\d{2}$/.test(closingOn)) {

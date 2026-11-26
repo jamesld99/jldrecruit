@@ -28,6 +28,18 @@ function matchesTerms(job: Pick<JobListing, "title" | "sector" | "location" | "r
   return terms.some((term) => text.includes(term));
 }
 
+/** A page includes a vacancy based in its named area, including a town inside that county. A town page does not absorb another town. */
+export function vacancyIsInArea(
+  page: { location: string },
+  job: { location: string; region?: string }
+) {
+  const place = page.location.toLowerCase();
+  const workplace = job.location.toLowerCase();
+  if (workplace.includes(place)) return true;
+  const jobRegion = (job.region ?? "").toLowerCase();
+  return jobRegion === place || jobRegion.includes(place);
+}
+
 export function jobsForLocationPage(
   page: { role: string; location: string; region: string },
   jobs: JobListing[]

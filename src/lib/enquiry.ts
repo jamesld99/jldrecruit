@@ -6,50 +6,46 @@ export function isEnquiryTestMode() {
   return localDevelopmentAuthorised();
 }
 
-const HOSTING_INDICATORS = [
-  "VERCEL",
-  "VERCEL_ENV",
-  "VERCEL_URL",
-  "VERCEL_REGION",
-  "VERCEL_PROJECT_ID",
-  "NOW_REGION",
-] as const;
+/** A name Vercel or the older Now platform sets. An unknown future name still counts. */
+export function isHostingVariable(name: string) {
+  return name.startsWith("VERCEL") || name.startsWith("NOW_");
+}
 
-/** Any hosting indicator counts, including an incomplete or unexpected value. */
+/** Any hosting variable counts, including an incomplete, unexpected or target-environment value. */
 export function isHostedDeployment() {
-  return HOSTING_INDICATORS.some((name) => {
-    const value = process.env[name];
-    return value !== undefined && value.trim() !== "";
+  return Object.entries(process.env).some(([name, value]) => {
+    return isHostingVariable(name) && typeof value === "string" && value.trim() !== "";
   });
 }
 
-/** Development tools need a local process with no hosting indicator. */
+/**
+ * Local fixtures and mock delivery need this exact value.
+ * A missing hosting variable is not enough, and a hosting variable always wins.
+ */
+export function localQaAuthorised() {
+  return process.env.JLD_LOCAL_QA === "authorised" && !isHostedDeployment();
+}
+
+/** Development tools need the local QA switch and a development process with no hosting variable. */
 export function localDevelopmentAuthorised() {
-  return process.env.NODE_ENV === "development" && !isHostedDeployment();
+  return process.env.NODE_ENV === "development" && localQaAuthorised();
 }
 
 export function reviewFixtureEnabled() {
-  return process.env.REVIEWS_FIXTURE === "local" && !isHostedDeployment();
+  return process.env.REVIEWS_FIXTURE === "local" && localQaAuthorised();
 }
 
-/** A Places request needs an explicit approval. A stored key on its own does not fetch reviews. */
+/**
+ * The public site uses the Google link. A configured daily number is not a
+ * shared request budget, so this release does not call the Places API.
+ */
 export function reviewsFetchEnabled() {
-  if (process.env.NEXT_PHASE === "phase-production-build") return false;
-  if (isHostedDeployment()) return false;
-  const limit = Number(process.env.GOOGLE_REVIEWS_DAILY_LIMIT);
-  return (
-    process.env.GOOGLE_REVIEWS_FETCH === "approved" &&
-    Boolean(process.env.GOOGLE_PLACES_API_KEY?.trim()) &&
-    Number.isInteger(limit) &&
-    limit > 0 &&
-    limit <= 50
-  );
+  return false;
 }
 
-/** Local synthetic submissions only. A hosted Vercel deployment ignores this switch. */
+/** Local synthetic submissions only. Hosting, or a missing local QA switch, refuses the mock. */
 export function isEnquiryMockTransport() {
-  if (isHostedDeployment()) return false;
-  return process.env.ENQUIRY_TRANSPORT === "mock";
+  return process.env.ENQUIRY_TRANSPORT === "mock" && localQaAuthorised();
 }
 
 /** Shows the forms when a real provider key exists, or when a local mock is explicitly authorised. */
@@ -60,7 +56,7 @@ export function isEnquiryFormAvailable() {
 
 export function isEmployerDeliveryTest() {
   return (
-    process.env.NODE_ENV === "development" &&
+    localDevelopmentAuthorised() &&
     process.env.ENQUIRY_DELIVER_TEST === "employer" &&
     Boolean(process.env.RESEND_API_KEY?.trim())
   );

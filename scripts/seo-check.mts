@@ -9,13 +9,38 @@ import { join } from "node:path";
 import { clearDiscoveryMemory, createGoogleIndexingTransport, createIndexNowTransport, deliverDiscovery, discoveryRecordForExpiry, dispatchDiscovery, googleAccessTokenFromServiceAccount, googleIndexingEnabled, indexNowBody, indexNowEnabled, parseLiveDocument, planDiscovery, reconcileReceipts, recordsFromVacancies, rollbackReceipts, runDiscoveryCycle, shouldRetryDiscoveryStatus, vacancyDiscoveryVersion } from "../src/lib/discovery.ts";
 import { emptyLedger, readLedger } from "../src/lib/discovery-ledger.ts";
 import { compareAndSwapDiscoveryState, establishDiscoveryState, readDiscoveryState } from "../src/lib/discovery-git.ts";
-import { reviewsFetchEnabled } from "../src/lib/enquiry.ts";
 import { closingOnForEarlyClose, closingOnForReopenedVacancy, reviewDueOn, suggestedClosingOn } from "../src/lib/vacancy-lifecycle.ts";
-import { isEnquiryMockTransport, localDevelopmentAuthorised, reviewFixtureEnabled } from "../src/lib/enquiry.ts";
+import { isEnquiryMockTransport, isHostingVariable, localDevelopmentAuthorised, localQaAuthorised, reviewFixtureEnabled, reviewsFetchEnabled } from "../src/lib/enquiry.ts";
 import { sendEnquiryEmail } from "../src/lib/enquiry-server.ts";
 import { locationPages } from "../src/lib/location-pages.ts";
-import { jobsForLocationPage } from "../src/lib/location-jobs.ts";
+import { jobsForLocationPage, vacancyIsInArea } from "../src/lib/location-jobs.ts";
 import { currentLocationIsValid, isRelevantExperience } from "../src/lib/candidate-questions.ts";
+
+const originalEnvironment = new Map(Object.entries(process.env));
+
+function hostingNames() {
+  return Object.keys(process.env).filter((name) => isHostingVariable(name));
+}
+
+function useEnvironment(values: Record<string, string | undefined>) {
+  const names = new Set([...Object.keys(values), ...hostingNames(), "JLD_LOCAL_QA"]);
+  const saved = new Map<string, string | undefined>();
+  for (const name of names) saved.set(name, process.env[name]);
+  for (const [name, value] of Object.entries(values)) {
+    if (value === undefined) delete process.env[name];
+    else process.env[name] = value;
+  }
+  return () => {
+    for (const [name, value] of saved) {
+      if (value === undefined) delete process.env[name];
+      else process.env[name] = value;
+    }
+  };
+}
+
+function withoutHosting(): Record<string, undefined> {
+  return Object.fromEntries(hostingNames().map((name) => [name, undefined]));
+}
 
 const jobs = await getJobs();
 const slugs = jobs.map((job) => job.slug);
@@ -321,32 +346,37 @@ if (!rejected) throw new Error("Discovery accepted a non-canonical URL");
 
 clearDiscoveryMemory();
 let delivered = 0;
-const throughEntry = await deliverDiscovery(plan, {
-  approved: true,
-  indexNowKey: "local-proof-key",
-  sleep: async () => {},
-  transport: async (request) => {
-    delivered += 1;
-    if (!request.endpoint.startsWith("https://api.indexnow.org/") && !request.endpoint.startsWith("https://indexing.googleapis.com/")) {
-      throw new Error("Discovery used an unexpected endpoint");
-    }
-    return { status: 200 };
-  },
-});
-if (!throughEntry.sent || delivered < 2) {
-  throw new Error("The discovery entry point did not run the mocked IndexNow and Indexing API path");
-}
-const repeat = await deliverDiscovery(plan, {
-  approved: true,
-  indexNowKey: "local-proof-key",
-  sleep: async () => {},
-  transport: async () => {
-    delivered += 1;
-    return { status: 200 };
-  },
-});
-if (repeat.attempted !== 0) {
-  throw new Error("Discovery sent the same notification twice");
+const restoreLocalDelivery = useEnvironment({ ...withoutHosting(), JLD_LOCAL_QA: "authorised" });
+try {
+  const throughEntry = await deliverDiscovery(plan, {
+    approved: true,
+    indexNowKey: "local-proof-key",
+    sleep: async () => {},
+    transport: async (request) => {
+      delivered += 1;
+      if (!request.endpoint.startsWith("https://api.indexnow.org/") && !request.endpoint.startsWith("https://indexing.googleapis.com/")) {
+        throw new Error("Discovery used an unexpected endpoint");
+      }
+      return { status: 200 };
+    },
+  });
+  if (!throughEntry.sent || delivered < 2) {
+    throw new Error("The discovery entry point did not run the mocked IndexNow and Indexing API path");
+  }
+  const repeat = await deliverDiscovery(plan, {
+    approved: true,
+    indexNowKey: "local-proof-key",
+    sleep: async () => {},
+    transport: async () => {
+      delivered += 1;
+      return { status: 200 };
+    },
+  });
+  if (repeat.attempted !== 0) {
+    throw new Error("Discovery sent the same notification twice");
+  }
+} finally {
+  restoreLocalDelivery();
 }
 
 if (locationPages.some((page) => page.overview.some((paragraph) => /has no office/i.test(paragraph)))) {
@@ -356,52 +386,85 @@ if (!locationPages.some((page) => page.slug === "hgv-recruitment-glasgow")) {
   throw new Error("The Glasgow HGV page is missing");
 }
 
-process.env.REVIEWS_FIXTURE = "local";
-if (!reviewFixtureEnabled()) throw new Error("The local review fixture did not load");
-
-const savedVercelEnv = process.env.VERCEL_ENV;
-const savedNodeEnv = process.env.NODE_ENV;
-process.env.VERCEL_ENV = "production";
-process.env.ENQUIRY_TRANSPORT = "mock";
-process.env.VACANCY_EXPIRY_FIXTURE = "local";
-process.env.VACANCY_CLOCK = "1999-01-01";
+const restoreLocalFixtures = useEnvironment({
+  ...withoutHosting(),
+  JLD_LOCAL_QA: "authorised",
+  REVIEWS_FIXTURE: "local",
+  ENQUIRY_TRANSPORT: "mock",
+  VACANCY_EXPIRY_FIXTURE: "local",
+  VACANCY_CLOCK: "1999-01-01",
+});
 try {
-  if (reviewFixtureEnabled()) throw new Error("The review fixture loaded on a hosted deployment");
-  if (isEnquiryMockTransport()) throw new Error("Mock mail was active on a hosted deployment");
-  if (getVacancyBySlug(LOCAL_EXPIRY_FIXTURE_SLUG)) throw new Error("The expiry fixture loaded on a hosted deployment");
-  if (londonDateString() === "1999-01-01") throw new Error("The vacancy clock overrode a hosted deployment");
-  let hostedCalls = 0;
-  const hosted = await deliverDiscovery(plan, {
-    approved: true,
-    indexNowKey: "local-proof-key",
-    transport: async () => {
-      hostedCalls += 1;
-      return { status: 200 };
-    },
-  });
-  if (hosted.sent || hostedCalls !== 0) throw new Error("A hosted deployment called the discovery transport");
-  process.env.VERCEL = "1";
-  delete process.env.VERCEL_ENV;
-  process.env.NODE_ENV = "development";
-  if (isEnquiryMockTransport() || reviewFixtureEnabled() || localDevelopmentAuthorised()) {
-    throw new Error("A Vercel process without VERCEL_ENV was treated as local");
+  if (!reviewFixtureEnabled() || !isEnquiryMockTransport()) throw new Error("The local review fixture did not load");
+  if (!getVacancyBySlug(LOCAL_EXPIRY_FIXTURE_SLUG)) throw new Error("The local expiry fixture did not load");
+  if (londonDateString() !== "1999-01-01") throw new Error("The local vacancy clock did not load");
+  if (!localQaAuthorised()) throw new Error("Explicit local QA was not recognised");
+
+  const hostedIndicators = {
+    VERCEL: "1",
+    VERCEL_ENV: "production",
+    VERCEL_URL: "jldrecruit.vercel.app",
+    VERCEL_REGION: "lhr1",
+    NOW_REGION: "lhr1",
+    VERCEL_TARGET_ENV: "production",
+  };
+  for (const [name, value] of Object.entries(hostedIndicators)) {
+    const restoreIndicator = useEnvironment({
+      ...withoutHosting(),
+      JLD_LOCAL_QA: "authorised",
+      NODE_ENV: "development",
+      REVIEWS_FIXTURE: "local",
+      ENQUIRY_TRANSPORT: "mock",
+      VACANCY_EXPIRY_FIXTURE: "local",
+      VACANCY_CLOCK: "1999-01-01",
+      [name]: value,
+    });
+    try {
+      if (isEnquiryMockTransport() || reviewFixtureEnabled() || localDevelopmentAuthorised() || localQaAuthorised()) {
+        throw new Error(`${name} was treated as a local process`);
+      }
+      if (getVacancyBySlug(LOCAL_EXPIRY_FIXTURE_SLUG)) throw new Error(`The expiry fixture loaded when ${name} was set`);
+      if (londonDateString() === "1999-01-01") throw new Error(`The vacancy clock ran when ${name} was set`);
+    } finally {
+      restoreIndicator();
+    }
   }
-  if (getVacancyBySlug(LOCAL_EXPIRY_FIXTURE_SLUG)) throw new Error("The expiry fixture loaded when VERCEL was set");
-  if (londonDateString() === "1999-01-01") throw new Error("The vacancy clock ran when VERCEL was set");
-  process.env.VERCEL_ENV = "development";
-  if (isEnquiryMockTransport() || reviewFixtureEnabled()) {
-    throw new Error("A contradictory Vercel environment enabled a local fixture");
+
+  const restoreConflict = useEnvironment({
+    ...withoutHosting(),
+    VERCEL: "1",
+    VERCEL_ENV: "development",
+    VERCEL_TARGET_ENV: "preview",
+    JLD_LOCAL_QA: "authorised",
+    NODE_ENV: "development",
+    ENQUIRY_TRANSPORT: "mock",
+    REVIEWS_FIXTURE: "local",
+  });
+  try {
+    if (isEnquiryMockTransport() || reviewFixtureEnabled() || localQaAuthorised()) {
+      throw new Error("A contradictory Vercel environment enabled a local fixture");
+    }
+  } finally {
+    restoreConflict();
+  }
+
+  const restoreHostedDiscovery = useEnvironment({ ...withoutHosting(), VERCEL_ENV: "preview", JLD_LOCAL_QA: "authorised" });
+  try {
+    let hostedCalls = 0;
+    const hosted = await deliverDiscovery(plan, {
+      approved: true,
+      indexNowKey: "local-proof-key",
+      transport: async () => {
+        hostedCalls += 1;
+        return { status: 200 };
+      },
+    });
+    if (hosted.sent || hostedCalls !== 0) throw new Error("A hosted deployment called the discovery transport");
+  } finally {
+    restoreHostedDiscovery();
   }
 } finally {
-  delete process.env.VERCEL;
-  if (savedVercelEnv === undefined) delete process.env.VERCEL_ENV;
-  else process.env.VERCEL_ENV = savedVercelEnv;
-  delete process.env.ENQUIRY_TRANSPORT;
-  delete process.env.VACANCY_EXPIRY_FIXTURE;
-  delete process.env.VACANCY_CLOCK;
-  delete process.env.REVIEWS_FIXTURE;
-  if (savedNodeEnv === undefined) delete process.env.NODE_ENV;
-  else process.env.NODE_ENV = savedNodeEnv;
+  restoreLocalFixtures();
 }
 
 const sampleVacancy = {
@@ -774,23 +837,57 @@ else process.env.RESEND_API_KEY = savedResend;
 if (savedTransport === undefined) delete process.env.ENQUIRY_TRANSPORT;
 else process.env.ENQUIRY_TRANSPORT = savedTransport;
 
-const savedReviewKey = process.env.GOOGLE_PLACES_API_KEY;
-process.env.GOOGLE_PLACES_API_KEY = "local-proof-key";
-process.env.GOOGLE_REVIEWS_FETCH = "approved";
-if (reviewsFetchEnabled()) throw new Error("Google reviews were fetched without a daily limit");
-process.env.GOOGLE_REVIEWS_DAILY_LIMIT = "8";
-if (!reviewsFetchEnabled()) throw new Error("A local review budget did not allow the optional fetch");
-process.env.VERCEL = "1";
-if (reviewsFetchEnabled()) throw new Error("A hosted process enabled Google review fetching");
-delete process.env.VERCEL;
-delete process.env.GOOGLE_REVIEWS_DAILY_LIMIT;
-delete process.env.GOOGLE_REVIEWS_FETCH;
-delete process.env.GOOGLE_PLACES_API_KEY;
-if (savedReviewKey !== undefined) process.env.GOOGLE_PLACES_API_KEY = savedReviewKey;
+const restoreReviews = useEnvironment({
+  ...withoutHosting(),
+  JLD_LOCAL_QA: "authorised",
+  GOOGLE_PLACES_API_KEY: "local-proof-key",
+  GOOGLE_REVIEWS_FETCH: "approved",
+  GOOGLE_REVIEWS_DAILY_LIMIT: "1",
+});
+try {
+  if (reviewsFetchEnabled()) throw new Error("A daily limit was treated as permission to call Places");
+} finally {
+  restoreReviews();
+}
+
+const areaPage = (slug: string) => {
+  const page = locationPages.find((item) => item.slug === slug);
+  if (!page) throw new Error(`Missing location page ${slug}`);
+  return page;
+};
+const listedJob = (slug: string) => {
+  const job = jobs.find((item) => item.slug === slug);
+  if (!job) throw new Error(`Missing vacancy ${slug}`);
+  return job;
+};
+const devonVehicles = areaPage("vehicle-technician-recruitment-devon");
+const plymouthVehicles = areaPage("vehicle-technician-recruitment-plymouth");
+if (!vacancyIsInArea(devonVehicles, listedJob("vehicle-technician-mot-barnstaple"))) {
+  throw new Error("The Barnstaple MOT vacancy was left outside Devon");
+}
+if (!vacancyIsInArea(devonVehicles, listedJob("vehicle-technician-mot-torquay"))) {
+  throw new Error("The Torquay MOT vacancy was left outside Devon");
+}
+if (vacancyIsInArea(plymouthVehicles, listedJob("vehicle-technician-mot-barnstaple"))) {
+  throw new Error("A Barnstaple vacancy was classified as a Plymouth job");
+}
+if (!vacancyIsInArea(areaPage("fire-security-recruitment-devon"), listedJob("fire-security-engineer-barnstaple"))) {
+  throw new Error("The Barnstaple fire vacancy was left outside Devon");
+}
+if (!vacancyIsInArea(areaPage("fire-security-recruitment-yorkshire"), listedJob("security-systems-engineer-castleford"))) {
+  throw new Error("The Castleford vacancy was left outside Yorkshire");
+}
 
 const firstParagraphs = locationPages.map((page) => page.overview[0]);
 if (new Set(firstParagraphs).size !== firstParagraphs.length) {
   throw new Error("Two location pages still open with the same paragraph");
+}
+
+for (const [name, value] of originalEnvironment) {
+  if (process.env[name] !== value) throw new Error(`The check changed ${name} and did not restore it`);
+}
+for (const name of Object.keys(process.env)) {
+  if (!originalEnvironment.has(name)) throw new Error(`The check left ${name} set`);
 }
 
 console.log(`SEO checks passed: ${jobs.length} jobs, ${publishedInsights.length} published insights.`);
