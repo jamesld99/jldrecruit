@@ -1,4 +1,5 @@
 import { ukWideMessage } from "./constants";
+import { locationEmployerPrompts } from "./location-briefs";
 
 export type LocationPageContent = {
   slug: string;
@@ -348,7 +349,7 @@ export const locationPages: LocationPageContent[] = [
   buildGateLocation("London", "london"),
   buildGateLocation("Midlands", "midlands"),
   buildGateLocation("Colchester", "colchester", "Essex"),
-  buildVehicleTechnicianLocation("Bristol", "Avon", "bristol"),
+  buildVehicleTechnicianLocation("Bristol", "the West of England", "bristol"),
 ];
 
 const pageFocus: Record<string, string> = {
@@ -409,7 +410,7 @@ const pageFocus: Record<string, string> = {
   "fire-security-recruitment-yorkshire":
     "Yorkshire is the page for fire and security engineers based in Yorkshire, including a town such as Castleford when the advert says so. Lancashire is not added to this page unless the vacancy covers it.",
   "fire-security-recruitment-cheshire":
-    "Cheshire is the page for fire and security work based in Cheshire, including Hale when a security vacancy is based there. Greater Manchester has its own page and is not renamed as Cheshire.",
+    "Cheshire is the page for a fire and security brief whose advert names Cheshire or a Cheshire workplace. The Hale security advert names Hale. Hale is often described with the Cheshire postal area, while Hale Ward is in Trafford, so this page does not rename that workplace as Manchester. A North West commissioning role is wider than one town.",
   "fire-security-recruitment-dorset":
     "Dorset is the page for fire and security employers whose work is based in Dorset. Devon is the neighbouring county and is briefed on the Devon page, not here.",
   "fire-security-recruitment-barnstaple":
@@ -432,18 +433,57 @@ const pageFocus: Record<string, string> = {
     "Colchester is the Essex page for gate, barrier and industrial door engineers, including employers who also cover the rest of East Anglia. Great Brickhill and Milton Keynes are different workplaces and stay on their own vacancies.",
 };
 
+const guideForRole: Record<string, { label: string; href: string }> = {
+  "Vehicle Technician": {
+    label: "Vehicle technician salary guide",
+    href: "/insights/vehicle-technician-salary-guide-2026",
+  },
+  "HGV Technician": {
+    label: "HGV technician salary guide",
+    href: "/insights/hgv-technician-salary-guide-2026",
+  },
+  "Lift Engineer": {
+    label: "Lift engineer salary guide",
+    href: "/insights/lift-engineer-salary-guide-2026",
+  },
+  "Fire & Security Engineer": {
+    label: "How to recruit fire and security engineers",
+    href: "/insights/how-to-recruit-fire-security-engineers",
+  },
+  "Refrigeration Engineer": {
+    label: "Refrigeration salary guide",
+    href: "/insights/refrigeration-engineer-salary-guide-2026",
+  },
+  "Gate Engineer": {
+    label: "Gate engineer salary guide",
+    href: "/insights/gate-engineer-salary-guide-2026",
+  },
+};
+
 for (const page of locationPages) {
   const focus = pageFocus[page.slug];
-  if (!focus) {
+  const prompt = locationEmployerPrompts[page.slug];
+  if (!focus || !prompt) {
     throw new Error(`Missing location focus for ${page.slug}`);
   }
+  const placeName = page.location === "South West" ? "the South West" : page.location;
+  page.heroDescription = page.heroDescription.replaceAll(`in ${page.location}`, `in ${placeName}`);
+  page.metaDescription = page.metaDescription.replaceAll(`in ${page.location}`, `in ${placeName}`);
   page.overview = [
+    prompt,
     focus,
-    `Roles based in ${page.location} are shown as vacancies in this area. A role based in another town may be shown separately as a nearby vacancy, and it keeps the workplace named on the advert.`,
+    `A vacancy based in ${placeName} is listed in this area. A vacancy that names several towns, or a wider patch, is listed as regional coverage. A vacancy based in another town is listed as nearby. The advert keeps its own workplace.`,
     locationCoverageNote(page.location),
   ];
-  if (!page.relatedLinks.some((link) => link.href === "/uk-coverage")) {
-    page.relatedLinks.push({ label: "UK Coverage", href: "/uk-coverage" });
+  const extras = [
+    { label: `Discuss a ${page.role.toLowerCase()} vacancy with James`, href: "/contact" },
+    guideForRole[page.role],
+    { label: "UK Coverage", href: "/uk-coverage" },
+  ].filter((link): link is { label: string; href: string } => Boolean(link));
+  for (const link of extras) {
+    if (!page.relatedLinks.some((existing) => existing.href === link.href)) {
+      page.relatedLinks.push(link);
+    }
   }
 }
 

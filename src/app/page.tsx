@@ -70,6 +70,9 @@ export default async function HomePage() {
               <p className="mt-6 text-sm font-medium text-brand-600">
                 Direct access to James &middot; Headhunting included
               </p>
+              <p className="mt-3 text-sm leading-relaxed text-navy-700">
+                Tell James what you need and where the work is based. He&apos;ll explain how the search would work.
+              </p>
             </div>
             <div className="rounded-2xl border border-brand-200 bg-white p-6 card-shadow sm:p-8">
               <EnquiryForms

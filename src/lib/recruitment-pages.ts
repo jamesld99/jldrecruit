@@ -52,12 +52,12 @@ export const recruitmentPages: SeoPageContent[] = [
     heroEyebrow: "Automotive & HGV Recruitment",
     heroTitle: "Automotive & HGV Recruitment",
     heroDescription:
-      "JLD Recruit Ltd is a specialist automotive recruitment agency helping garages, dealerships, fleet operators and motor groups find skilled vehicle technicians, mechanics, MOT testers and workshop staff across the UK.",
+      "UK automotive recruitment for garages, dealerships and fleet workshops. Light vehicle and MOT hiring, and HGV workshop hiring, each have their own page.",
     overview: [
-      "Automotive recruitment is one of our core specialisms. We understand the difference between a general mechanic and a diagnostic specialist, and we know what garages and dealerships need when hiring technical staff.",
-      "Whether you need a single MOT tester for an independent garage or multiple vehicle technicians for a growing motor group, we provide proactive, personal recruitment support — not a generic job board service.",
-      "We recruit permanently for garages, dealerships, fleet operators and motor groups across the UK.",
-      "This page covers automotive hiring in general. Light vehicle, MOT and diagnostic roles are set out on the vehicle technician page. HGV and commercial vehicle workshops are set out on the HGV page. Those are different searches, so they stay on separate URLs.",
+      "This is the broader page for permanent automotive recruitment. It is for garages, dealerships and fleet workshops, not for manufacturing, OEM engineering or car sales.",
+      "Hire a vehicle technician or MOT tester when the vacancy is light vehicle, diagnostics or MOT. Recruit HGV technicians for a fleet workshop when the vacancy is heavy commercial vehicles. Those are different searches and they stay on their own URLs.",
+      "Discuss a vacancy with James and tell him the workplace, the vehicles and whether the hire is a one-off or a repeated workshop need. Permanent recruitment is the service. Temporary cover is not.",
+      "We recruit permanently for garages, dealerships, fleet operators and motor groups across England, Scotland, Wales and Northern Ireland.",
     ],
     whyChoose: sharedWhyChoose,
     roles: [
@@ -81,10 +81,11 @@ export const recruitmentPages: SeoPageContent[] = [
       },
     ],
     relatedLinks: [
-      { label: "Vehicle technician recruitment", href: "/recruitment/vehicle-technician-recruitment" },
-      { label: "HGV recruitment", href: "/recruitment/hgv-recruitment" },
+      { label: "Hire a vehicle technician or MOT tester", href: "/recruitment/vehicle-technician-recruitment" },
+      { label: "Recruit HGV technicians for a fleet workshop", href: "/recruitment/hgv-recruitment" },
       { label: "Vehicle technician salary guide", href: "/insights/vehicle-technician-salary-guide-2026" },
       { label: "Devon vehicle technicians", href: "/locations/vehicle-technician-recruitment-devon" },
+      { label: "Discuss an automotive vacancy with James", href: "/contact" },
     ],
   },
   {
@@ -101,9 +102,9 @@ export const recruitmentPages: SeoPageContent[] = [
     heroEyebrow: "Vehicle Technician Recruitment",
     heroTitle: "Vehicle Technician & MOT Tester Recruitment",
     heroDescription:
-      "Specialist vehicle technician recruitment for garages, dealerships and motor groups. We find skilled mechanics, MOT testers and diagnostic technicians through proactive sourcing and headhunting.",
+      "Hiring a vehicle technician or MOT tester? This page is for permanent workshop roles at garages, dealerships and motor groups across the UK.",
     overview: [
-      "Finding skilled vehicle technicians is one of the biggest challenges facing garages and motor groups today. Good technicians are rarely sitting on job boards waiting to apply — they are often employed and need to be approached directly.",
+      "Hiring a vehicle technician or MOT tester? Tell James whether the role is MOT and repair, diagnostics or servicing, which MOT class and authorisation are required, and whether Saturdays are worked. Basic pay and any bonus should be separate.",
       "That is where our proactive approach makes the difference. We headhunt, source and screen vehicle technicians, MOT testers and diagnostic specialists who match your workshop requirements, culture and salary expectations.",
       "We are particularly active in the South West — recruiting vehicle technicians in Devon, Cornwall, Dorset and surrounding areas — while also supporting employers nationwide.",
       "Whether you need one technician for a stable long-term role or multiple MOT testers for a growing motor group, we provide honest timelines, clear communication and a recruiter you can speak to directly.",
@@ -134,6 +135,7 @@ export const recruitmentPages: SeoPageContent[] = [
       { label: "Cornwall", href: "/locations/vehicle-technician-recruitment-cornwall" },
       { label: "Vehicle technician salary guide", href: "/insights/vehicle-technician-salary-guide-2026" },
       { label: "HGV recruitment", href: "/recruitment/hgv-recruitment" },
+      { label: "Discuss a vehicle technician vacancy with James", href: "/contact" },
       { label: "View Current Jobs", href: "/jobs" },
     ],
   },
@@ -157,7 +159,7 @@ export const recruitmentPages: SeoPageContent[] = [
       "JLD Recruit Ltd recruits HGV technicians and commercial vehicle mechanics for independent workshops, fleet maintenance teams and transport operators who need reliable, experienced technical staff.",
       "Our proactive sourcing approach reaches candidates who may not be actively searching — including employed technicians open to the right opportunity.",
       "We support permanent HGV recruitment UK-wide for workshops, fleet operators and transport businesses.",
-      "Light vehicle technician recruitment has its own page, because a garage MOT tester is a different search from an HGV workshop mechanic. Use this page for permanent HGV technician and fleet workshop recruitment. It is not a search for HGV drivers and it is not a temporary staffing service.",
+      "Hiring an HGV technician or mechanic? Separate a depot workshop, a fleet workshop and mobile coverage, and say whether the role needs trailer work, diagnostics or a particular shift. Use this page for permanent HGV technician recruitment. It is not HGV driver recruitment, emergency recovery or temporary cover. Light vehicle and MOT hiring stays on the vehicle technician page.",
       "Scotland and Glasgow are part of the same UK service. The Glasgow HGV page explains that local search without suggesting a Glasgow office.",
     ],
     whyChoose: sharedWhyChoose,
@@ -199,7 +201,7 @@ export const recruitmentPages: SeoPageContent[] = [
     heroDescription:
       "Specialist lift engineer recruitment for service, repair, installation and maintenance roles with lift companies and building services providers across the UK.",
     overview: [
-      "Lift engineering is a specialist sector where the right qualifications, safety awareness and hands-on experience are essential. Generic recruitment agencies often struggle to understand the difference between a service engineer and an installation specialist.",
+      "Need a lift engineer for a service route, repairs, installation or modernisation? Those are different briefs. Tell James the equipment, the patch, the call-out rota and whether a qualification such as NVQ is genuinely required. Routine servicing is not the same job as a statutory thorough examination.",
       "We recruit lift engineers, escalator engineers, lift service engineers and installation engineers for lift companies, building services providers and maintenance contractors.",
       "Our headhunting approach reaches experienced lift engineers who may not be actively applying online — particularly important for hard-to-fill service and installation roles.",
       "Whether you need a lift service engineer in London, Birmingham, Manchester or the South West, we provide personal, proactive recruitment support with direct access to James throughout.",
@@ -244,7 +246,7 @@ export const recruitmentPages: SeoPageContent[] = [
     heroDescription:
       "Recruitment for fire alarm engineers, security engineers, CCTV installers and access control engineers for installation, commissioning and maintenance roles across the UK.",
     overview: [
-      "Fire and security recruitment demands technical knowledge of systems, standards and certifications. Employers need engineers who understand BS 5839, access control platforms, IP-based CCTV and the practical realities of commercial and industrial installations.",
+      "This page is for fire alarm, detection and electronic security recruitment: CCTV, access control, intruder alarms, commissioning and maintenance. It is not fire strategy or building-design consultancy. A useful brief names the systems, whether the work is service or installation, and the patch or on-call rota.",
       "We recruit fire alarm engineers, security engineers, CCTV installers and access control engineers for growing fire and security companies, integrators and maintenance providers.",
       "From installation and commissioning engineers to service and maintenance specialists, we use proactive sourcing to reach candidates with the right mix of experience and qualifications.",
       "We are actively recruiting fire and security engineers in Devon, Cornwall, the Midlands, London and Birmingham — view our current jobs for live vacancies.",
@@ -290,7 +292,7 @@ export const recruitmentPages: SeoPageContent[] = [
     heroDescription:
       "Recruitment for refrigeration engineers, air conditioning engineers, HVAC engineers and F-Gas qualified technicians across commercial, industrial and domestic sectors.",
     overview: [
-      "Refrigeration and HVAC recruitment requires understanding of F-Gas qualifications, commercial refrigeration systems, split air conditioning and the varied environments engineers work in — from industrial plants to retail and domestic settings.",
+      "Tell James what the engineer will work on, whether it is refrigeration or air conditioning, whether the work is service or installation, the travel patch and the call-out rota. F-gas qualifications matter only when the equipment contains those gases. Other building services are not part of this offer.",
       "We recruit refrigeration engineers, air conditioning engineers, HVAC engineers and F-Gas technicians for service companies, facilities management businesses and specialist contractors.",
       "Our proactive approach helps employers reach experienced engineers who are not always visible on job boards, particularly for hard-to-fill service and maintenance roles.",
       "Permanent recruitment for refrigeration and HVAC engineers, with proactive headhunting for hard-to-fill service and maintenance roles.",
@@ -334,7 +336,7 @@ export const recruitmentPages: SeoPageContent[] = [
     heroDescription:
       "Specialist recruitment for gate engineers, automatic door engineers, industrial door engineers and roller shutter engineers for installation, service and maintenance roles UK-wide.",
     overview: [
-      "Gate and door engineering covers automatic doors, industrial doors, roller shutters, gates and entrance systems. Finding engineers with the right installation and service experience requires sector-focused recruitment.",
+      "Automatic gates and barriers, industrial doors and shutters, and powered pedestrian doors are three different hiring briefs. Tell James the site type, whether the role is installation or service, the level of responsibility and the driving patch. A pedestrian-door pay figure is not the pay for gate, barrier or shutter work.",
       "We recruit gate engineers, automatic door engineers, industrial door engineers and roller shutter engineers for door companies, building services providers and maintenance contractors.",
       "Like lift engineering, these roles require specific product knowledge and safety awareness that generic recruiters overlook. We source candidates with relevant hands-on experience through proactive headhunting.",
       "We provide permanent gate and door engineer recruitment with proactive sourcing and headhunting for installation and service roles.",

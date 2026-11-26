@@ -70,13 +70,19 @@ export default function EmployersPage() {
             <p className="mt-4 text-sm font-semibold text-brand-700">
               {permanentOnlyMessage}
             </p>
+            <p className="mt-4 text-sm leading-relaxed text-navy-700">
+              Discuss a vacancy with James. Tell him the role, where the work is based, and what the person will actually do. The phone number is {siteConfig.phoneDisplay}.
+            </p>
             <div className="mt-8 flex flex-col gap-4 sm:flex-row">
               <Button href="/contact" variant="primary">
-                Submit Vacancy
+                Discuss a vacancy with James
               </Button>
-              <Button href="/contact" variant="outline">
-                Hire Staff
-              </Button>
+              <a
+                href={`tel:${siteConfig.phone}`}
+                className="inline-flex items-center justify-center rounded-full border-2 border-brand-600 px-6 py-3 text-sm font-semibold text-brand-700 transition-all hover:bg-brand-600 hover:text-white"
+              >
+                Call {siteConfig.phoneDisplay}
+              </a>
             </div>
           </div>
         </div>
