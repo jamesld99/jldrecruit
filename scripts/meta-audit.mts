@@ -5,7 +5,8 @@ import { locationPages } from "../src/lib/location-pages.ts";
 import { recruitmentPages } from "../src/lib/recruitment-pages.ts";
 import { getJobPostingSchema } from "../src/lib/schema.ts";
 import { servicePages } from "../src/lib/services.ts";
-import { getPublishableVacancies, type Vacancy } from "../src/lib/vacancies.ts";
+import { addCalendarDays, closingOnForReopenedVacancy } from "../src/lib/vacancy-lifecycle.ts";
+import { closingDateHasPassed, getPublishableVacancies, getVacancies, londonDateString, type Vacancy } from "../src/lib/vacancies.ts";
 
 const SUFFIX = " | JLD Recruit Ltd";
 
@@ -153,21 +154,27 @@ export function publishedMetadataPaths() {
   return rows.map((row) => row.path);
 }
 
-export function assertPublishedMetadata() {
+function isVacancyPath(path: string) {
+  return /^\/jobs\/[^/]+$/.test(path);
+}
+
+function metadataProblems(publishedRows: Row[]) {
   const problems: string[] = [];
-  const published = new Set(rows.map((row) => row.path));
+  const published = new Set(publishedRows.map((row) => row.path));
   const approvedSitemapPaths = JSON.parse(
     readFileSync(new URL("./approved-sitemap-paths.json", import.meta.url), "utf8")
   ) as string[];
-  if (!Array.isArray(approvedSitemapPaths) || approvedSitemapPaths.length !== 96) {
-    problems.push("The approved sitemap list is not the current 96 URLs");
-  }
-  for (const path of approvedSitemapPaths) {
-    if (!published.has(path)) problems.push(`Approved sitemap URL is no longer published: ${path}`);
+  if (!Array.isArray(approvedSitemapPaths) || approvedSitemapPaths.some((path) => typeof path !== "string")) {
+    problems.push("The approved sitemap list could not be read");
+  } else {
+    for (const path of approvedSitemapPaths) {
+      if (isVacancyPath(path)) continue;
+      if (!published.has(path)) problems.push(`Approved page is no longer published: ${path}`);
+    }
   }
   const titles = new Map<string, string[]>();
   const descriptions = new Map<string, string[]>();
-  for (const row of rows) {
+  for (const row of publishedRows) {
     titles.set(row.title, [...(titles.get(row.title) ?? []), row.path]);
     descriptions.set(row.description, [...(descriptions.get(row.description) ?? []), row.path]);
     if (row.title.length >= 70) problems.push(`${row.path} title is ${row.title.length} characters`);
@@ -181,6 +188,65 @@ export function assertPublishedMetadata() {
   for (const [description, paths] of descriptions) {
     if (paths.length > 1) problems.push(`Duplicate description on ${paths.join(", ")}`);
   }
+  return problems;
+}
+
+function assertVacancyLifecycle() {
+  const london = "/jobs/lift-service-call-out-engineer-london";
+  const vacancy = getVacancies().find((item) => item.slug === "lift-service-call-out-engineer-london");
+  if (!vacancy || !rows.some((row) => row.path === london)) {
+    throw new Error("The London lift vacancy is not in the published metadata");
+  }
+  const withoutLondon = rows.filter((row) => row.path !== london);
+  const closed = metadataProblems(withoutLondon);
+  if (closed.length > 0) throw new Error(`A closed vacancy blocked the metadata check:\n${closed.join("\n")}`);
+  const amendedDescription = "Amended lift servicing and call-out role in London, advertised by JLD Recruit Ltd.";
+  const amended = metadataProblems(rows.map((row) => row.path === london ? { ...row, description: amendedDescription } : row));
+  if (amended.length > 0) throw new Error(`An amended vacancy blocked the metadata check:\n${amended.join("\n")}`);
+  const added = metadataProblems([
+    ...rows,
+    {
+      path: "/jobs/synthetic-future-vacancy",
+      title: "Synthetic Future Vacancy | JLD Recruit Ltd",
+      description: "A future vacancy used to prove a new job can be added to the sitemap.",
+    },
+  ]);
+  if (added.length > 0) throw new Error(`A new vacancy blocked the metadata check:\n${added.join("\n")}`);
+  const permanent = metadataProblems(rows.filter((row) => row.path !== "/recruitment/lift-engineer-recruitment"));
+  if (!permanent.some((problem) => problem.includes("/recruitment/lift-engineer-recruitment"))) {
+    throw new Error("A permanent recruitment URL was allowed to leave the sitemap");
+  }
+
+  const today = londonDateString();
+  const originalClosing = vacancy.closingOn;
+  const originalStatus = vacancy.status;
+  try {
+    vacancy.closingOn = addCalendarDays(today, -1);
+    if (vacancy.closingOn < (vacancy.publishedOn ?? today)) {
+      throw new Error("The expiry example needs a publication date before today");
+    }
+    if (!closingDateHasPassed(vacancy.closingOn, today) || getPublishableVacancies().some((item) => item.slug === vacancy.slug)) {
+      throw new Error("A past closing date left the London vacancy publishable");
+    }
+    vacancy.closingOn = closingOnForReopenedVacancy(today);
+    vacancy.status = "open";
+    if (closingDateHasPassed(vacancy.closingOn, today) || !getPublishableVacancies().some((item) => item.slug === vacancy.slug)) {
+      throw new Error("Reopening the London vacancy did not restore it");
+    }
+    vacancy.status = "filled";
+    vacancy.closingOn = originalClosing;
+    if (getPublishableVacancies().some((item) => item.slug === vacancy.slug)) {
+      throw new Error("A filled vacancy stayed on the sitemap");
+    }
+  } finally {
+    vacancy.closingOn = originalClosing;
+    vacancy.status = originalStatus;
+  }
+  if (metadataProblems(rows).length > 0) throw new Error("Restoring the London vacancy failed the metadata check");
+}
+
+export function assertPublishedMetadata() {
+  const problems = metadataProblems(rows);
   for (const [file, expected] of sourceChecks) {
     if (!readFileSync(file, "utf8").includes(expected)) problems.push(`${file} does not contain its audited description`);
   }
@@ -197,6 +263,7 @@ export function assertPublishedMetadata() {
     problems.push("Homepage meta description is outside the preferred 140–160 range");
   }
   if (problems.length > 0) throw new Error(problems.join("\n"));
+  assertVacancyLifecycle();
 }
 
 function asJob(vacancy: Vacancy) {
