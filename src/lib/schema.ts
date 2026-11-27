@@ -355,7 +355,7 @@ function jobPlaces(job: JobListing) {
 
   if (lower === "liverpool, manchester and stoke-on-trent region") {
     return ["Liverpool", "Manchester", "Stoke-on-Trent"].map((town) =>
-      withRegion({ addressLocality: town })
+      postalPlace({ addressLocality: town, addressRegion: label })
     );
   }
 

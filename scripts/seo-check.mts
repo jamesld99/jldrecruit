@@ -81,6 +81,43 @@ for (const job of jobs) {
   if (job.workPattern !== "Full time" && schema.employmentType === "FULL_TIME") {
     throw new Error(`${job.slug} structured data says full time when the advert does not`);
   }
+
+  const places = (Array.isArray(schema.jobLocation) ? schema.jobLocation : [schema.jobLocation]) as {
+    address?: { addressLocality?: string; addressRegion?: string; streetAddress?: string; postalCode?: string };
+  }[];
+  const statedRegion =
+    job.location === "Liverpool, Manchester and Stoke-on-Trent region" ||
+    job.location === "Midlands and M6 corridor" ||
+    job.location === "North Wales and North West England" ||
+    job.location === "North West England"
+      ? job.location
+      : job.region;
+  for (const place of places) {
+    if (place.address?.streetAddress || place.address?.postalCode) {
+      throw new Error(`${job.slug} schema publishes a street or postcode`);
+    }
+    if (statedRegion && place.address?.addressRegion !== statedRegion) {
+      throw new Error(`${job.slug} does not use the region named on the advert`);
+    }
+    if (!statedRegion && place.address?.addressRegion) {
+      throw new Error(`${job.slug} has a region the advert does not name`);
+    }
+  }
+  if (job.slug === "lift-installation-engineer-liverpool-manchester-stoke") {
+    const towns = places.map((place) => place.address?.addressLocality).sort().join(", ");
+    if (towns !== "Liverpool, Manchester, Stoke-on-Trent") {
+      throw new Error("The three-town lift advert lost a named workplace");
+    }
+  }
+  if (job.slug === "hgv-technician-preston" && schema.baseSalary) {
+    throw new Error("The approximate Preston hourly rate must not become an exact salary");
+  }
+  if (job.salary === "£40,000 to £45,000") {
+    const value = (schema.baseSalary as { value?: { minValue?: number; maxValue?: number } } | undefined)?.value;
+    if (value?.minValue !== 40000 || value.maxValue !== 45000) {
+      throw new Error("A stated salary range must keep both figures");
+    }
+  }
 }
 
 if (parseSalaryRange("From £50,000")?.kind !== "min") {
