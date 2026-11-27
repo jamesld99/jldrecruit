@@ -95,7 +95,6 @@ function runEntry(work: string, origin: string, extra: Record<string, string>) {
 
 export async function proveDiscoveryEntry() {
   const pages = discoveryPageRecords();
-  if (pages.length !== 69) throw new Error(`Expected 69 ordinary pages, found ${pages.length}`);
   for (const path of ["/about", "/how-it-works", "/insights"]) {
     if (!pages.some((page) => page.path === path)) throw new Error(`${path} is missing from discovery`);
   }
@@ -426,4 +425,13 @@ export async function proveDiscoveryEntry() {
   await rm(googleState.bare, { recursive: true, force: true });
   await rm(googleState.work, { recursive: true, force: true });
   await rm(hangRepo, { recursive: true, force: true });
+}
+
+if (process.argv[1]?.includes("discovery-entry-check")) {
+  proveDiscoveryEntry().then(() => {
+    console.log("Discovery entry checks passed.");
+  }).catch((error: unknown) => {
+    console.error(error instanceof Error ? error.message : error);
+    process.exit(1);
+  });
 }

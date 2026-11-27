@@ -654,7 +654,9 @@ export async function runDiscoveryCycle(options: {
     return true;
   };
 
-  const pendingUrls = canSend && indexNowEnabled() && options.indexNow && options.indexNowKey
+  const indexNowSelected = options.providers ? options.providers.indexNow === true : Boolean(options.indexNow);
+  const googleSelected = options.providers ? options.providers.google === true : Boolean(options.google);
+  const pendingUrls = canSend && indexNowSelected && options.indexNow && options.indexNowKey
     ? plan.indexNow.urlList.filter((url) => {
         const version = plan.indexNow.versions[url];
         if (!version) return false;
@@ -664,7 +666,7 @@ export async function runDiscoveryCycle(options: {
         });
       })
     : [];
-  const googlePending = canSend && googleIndexingEnabled() && options.google
+  const googlePending = canSend && googleSelected && options.google
     ? plan.indexingApi.filter((operation) => !ledger.receipts.some((receipt) => {
         if (receipt.provider !== "google-indexing" || receipt.url !== operation.url || receipt.version !== operation.version) return false;
         return receiptBlocksSend(receipt);
@@ -840,9 +842,13 @@ export async function runDiscoveryCycle(options: {
     vacancies: plannedRecords.next.flatMap((snapshot) => {
       const record = pending.find((item) => item.path === snapshot.path);
       if (!record) return [snapshot];
+      const earlier = started.vacancies.find((item) => item.slug === snapshot.slug);
+      const observed = live[record.path];
+      if ((options.fetchLive && !observed) || (observed && !responseCanBeNotified(record, observed))) {
+        return earlier ? [earlier] : [];
+      }
       const accepted = (provider: "indexnow" | "google-indexing") =>
         ledger.receipts.some((receipt) => receipt.provider === provider && receipt.version === record.version && receipt.outcome === "accepted");
-      const earlier = started.vacancies.find((item) => item.slug === snapshot.slug);
       const indexNowApplies = providerRequired("indexNow");
       const googleApplies = providerRequired("google");
       const indexNowReady = !indexNowApplies || accepted("indexnow");
