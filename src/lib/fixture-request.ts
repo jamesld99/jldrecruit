@@ -1,20 +1,15 @@
 import { headers } from "next/headers";
-import { localRequestAuthority, runWithFixtureRequest } from "@/lib/enquiry";
+import { localRequestAuthorityValues, runWithFixtureRequest } from "@/lib/enquiry";
 
 async function requestAllowsHeaders() {
   try {
     const headerList = await headers();
-    const host = headerList.get("host") ?? "";
-    const forwardedHost = headerList.get("x-forwarded-host");
-    const forwarded = headerList.get("forwarded");
-    const request = new Request("http://localhost/", {
-      headers: {
-        host,
-        ...(forwardedHost ? { "x-forwarded-host": forwardedHost } : {}),
-        ...(forwarded ? { forwarded } : {}),
-      },
-    });
-    return localRequestAuthority(request);
+    return localRequestAuthorityValues(
+      headerList.get("host"),
+      "http://127.0.0.1/",
+      headerList.get("x-forwarded-host"),
+      headerList.get("forwarded")
+    );
   } catch {
     return false;
   }

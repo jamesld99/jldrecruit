@@ -112,10 +112,39 @@ export function localFixtureSurfaceAllowed() {
   return localQaAuthorised() && loopbackListenerConfirmed() && requestAllowsFixture();
 }
 
-function loopbackHostname(value: string) {
+/**
+ * A complete loopback authority: 127.0.0.1, localhost or [::1], with the port omitted
+ * or given as a decimal integer from 1 to 65535. A blank, nonnumeric or out-of-range
+ * port is not loopback.
+ */
+function loopbackAuthority(value: string) {
   const trimmed = value.trim().toLowerCase();
-  if (!trimmed || /[\s,/]/.test(trimmed)) return false;
-  const host = trimmed.startsWith("[") ? trimmed.slice(1, trimmed.indexOf("]")) : trimmed.split(":")[0];
+  if (!trimmed || /[\s,/@\\]/.test(trimmed)) return false;
+
+  let host = trimmed;
+  let port: string | undefined;
+  if (trimmed.startsWith("[")) {
+    const end = trimmed.indexOf("]");
+    if (end < 2) return false;
+    host = trimmed.slice(1, end);
+    const rest = trimmed.slice(end + 1);
+    if (rest.length > 0) {
+      if (!rest.startsWith(":")) return false;
+      port = rest.slice(1);
+    }
+    if (host !== "::1") return false;
+  } else if (trimmed === "::1") {
+    host = "::1";
+  } else {
+    const colon = trimmed.indexOf(":");
+    if (colon !== -1) {
+      if (trimmed.indexOf(":", colon + 1) !== -1) return false;
+      host = trimmed.slice(0, colon);
+      port = trimmed.slice(colon + 1);
+    }
+  }
+
+  if (port !== undefined && (!/^[1-9]\d{0,4}$/.test(port) || Number(port) > 65535)) return false;
   return host === "127.0.0.1" || host === "localhost" || host === "::1";
 }
 
@@ -176,27 +205,41 @@ function forwardedHosts(value: string | null) {
 }
 
 /**
- * Every host authority on the request must be loopback.
- * A list is malformed when it contains a blank entry, and conflicting when any entry is not loopback.
- * Headers never grant QA on their own.
+ * Every authority on the request must be a valid loopback authority.
+ * A missing forwarding header is not a denial. An explicitly empty header is malformed.
+ * A duplicated, conflicting, quoted-but-broken, or invalid-port authority denies.
+ * These headers never grant QA on their own.
  */
-export function localRequestAuthority(request: Request) {
+export function localRequestAuthorityValues(
+  host: string | null,
+  url: string,
+  forwardedHost: string | null,
+  forwarded: string | null
+) {
   const values: string[] = [];
-  const host = request.headers.get("host");
-  if (!host || !loopbackHostname(host)) return false;
+  if (!host || !loopbackAuthority(host)) return false;
   values.push(host);
   try {
-    const urlHost = new URL(request.url).host;
-    if (!urlHost || !loopbackHostname(urlHost)) return false;
+    const urlHost = new URL(url).host;
+    if (!urlHost || !loopbackAuthority(urlHost)) return false;
     values.push(urlHost);
   } catch {
     return false;
   }
-  const forwardedHost = headerList(request.headers.get("x-forwarded-host"));
-  const forwarded = forwardedHosts(request.headers.get("forwarded"));
-  if (!forwardedHost || !forwarded) return false;
-  values.push(...forwardedHost, ...forwarded);
-  return values.every((value) => loopbackHostname(value));
+  const forwardedHostsHeader = headerList(forwardedHost);
+  const forwardedHostParameters = forwardedHosts(forwarded);
+  if (!forwardedHostsHeader || !forwardedHostParameters) return false;
+  values.push(...forwardedHostsHeader, ...forwardedHostParameters);
+  return values.every((value) => loopbackAuthority(value));
+}
+
+export function localRequestAuthority(request: Request) {
+  return localRequestAuthorityValues(
+    request.headers.get("host"),
+    request.url,
+    request.headers.get("x-forwarded-host"),
+    request.headers.get("forwarded")
+  );
 }
 
 /** Development tools need the local QA switch and a development process with no hosting variable. */

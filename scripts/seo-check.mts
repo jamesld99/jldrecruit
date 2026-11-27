@@ -10,7 +10,7 @@ import { clearDiscoveryMemory, createGoogleIndexingTransport, createIndexNowTran
 import { emptyLedger, readLedger } from "../src/lib/discovery-ledger.ts";
 import { compareAndSwapDiscoveryState, establishDiscoveryState, readDiscoveryState } from "../src/lib/discovery-git.ts";
 import { closingOnForEarlyClose, closingOnForReopenedVacancy, reviewDueOn, suggestedClosingOn } from "../src/lib/vacancy-lifecycle.ts";
-import { isEnquiryMockTransport, isHostingVariable, localDevelopmentAuthorised, localQaAuthorised, localRequestAuthority, loopbackListenerConfirmed, recordListeningAddress, resetListeningAddresses, reviewFixtureEnabled, reviewsFetchEnabled, setFixtureAuthorityForTests } from "../src/lib/enquiry.ts";
+import { isEnquiryMockTransport, isHostingVariable, localDevelopmentAuthorised, localQaAuthorised, localRequestAuthority, localRequestAuthorityValues, loopbackListenerConfirmed, recordListeningAddress, resetListeningAddresses, reviewFixtureEnabled, reviewsFetchEnabled, setFixtureAuthorityForTests } from "../src/lib/enquiry.ts";
 import { phoneFieldPattern } from "../src/lib/form-patterns.ts";
 import { recruitmentPages } from "../src/lib/recruitment-pages.ts";
 import { sendEnquiryEmail } from "../src/lib/enquiry-server.ts";
@@ -954,6 +954,32 @@ if (localRequestAuthority(forwardedRequest("host=")) || localRequestAuthority(fo
 }
 if (localRequestAuthority(forwardedRequest('host="127.0.0.1'))) {
   throw new Error("A malformed Forwarded host was accepted");
+}
+if (localRequestAuthority(loopbackRequest("")) || localRequestAuthority(forwardedRequest(""))) {
+  throw new Error("An explicitly empty forwarding header was accepted");
+}
+if (!localRequestAuthorityValues("127.0.0.1", "http://127.0.0.1/", null, null)) {
+  throw new Error("Absent forwarding headers were treated as empty");
+}
+if (localRequestAuthorityValues("127.0.0.1", "http://127.0.0.1/", "", null)) {
+  throw new Error("An explicitly empty X-Forwarded-Host was treated as absent");
+}
+if (localRequestAuthorityValues("127.0.0.1", "http://127.0.0.1/", null, "")) {
+  throw new Error("An explicitly empty Forwarded header was treated as absent");
+}
+if (!localRequestAuthority(forwardedRequest("host=127.0.0.1:3210")) || !localRequestAuthority(forwardedRequest('host="[::1]:443"'))) {
+  throw new Error("A loopback authority with a valid port was refused");
+}
+if (
+  localRequestAuthority(forwardedRequest("host=127.0.0.1:abc")) ||
+  localRequestAuthority(forwardedRequest("host=127.0.0.1:65536")) ||
+  localRequestAuthority(forwardedRequest("host=127.0.0.1:0")) ||
+  localRequestAuthority(forwardedRequest('host="127.0.0.1:99999"')) ||
+  localRequestAuthority(loopbackRequest("127.0.0.1:abc")) ||
+  localRequestAuthority(loopbackRequest("127.0.0.1:65536")) ||
+  localRequestAuthority(new Request("http://127.0.0.1/", { headers: { host: "127.0.0.1:abc" } }))
+) {
+  throw new Error("An invalid forwarded or host port was accepted");
 }
 const editorialPages = [
   ...recruitmentPages.flatMap((page) => page.overview),
