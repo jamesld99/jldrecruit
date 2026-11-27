@@ -137,8 +137,43 @@ body {
   border: 0;
 }
 
-.enquiry-switch label[for="audience-employer"],
-.enquiry-switch label[for="audience-candidate"] {
+.hash-switch {
+  display: none;
+}
+
+.hash-switch a {
+  flex: 1 1 0;
+  border-radius: 9999px;
+  padding: 0.625rem 1rem;
+  text-align: center;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: #486581;
+}
+
+.enquiry-switch:not(:has(input[name="enquiry-audience"]:checked)) .hash-switch {
+  display: flex;
+}
+
+.enquiry-switch:not(:has(input[name="enquiry-audience"]:checked)) .audience-tabs {
+  display: none;
+}
+
+.enquiry-switch:not(:has(#candidates:target)) .hash-switch a[href="#employers"]::after,
+.enquiry-switch:has(#employers:target) .hash-switch a[href="#employers"]::after,
+.enquiry-switch:has(#candidates:target) .hash-switch a[href="#candidates"]::after {
+  content: " (selected)";
+}
+
+.enquiry-switch p label[for="audience-candidate"] {
+  color: #005a9e;
+  font-weight: 600;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.audience-tabs label[for="audience-employer"],
+.audience-tabs label[for="audience-candidate"] {
   flex: 1 1 0;
   cursor: pointer;
   border-radius: 9999px;
@@ -170,13 +205,21 @@ body {
   display: none;
 }
 
-/* A direct #candidates visit shows that form only while neither radio is selected. */
+/* Before a radio is chosen, the fragment is the selection. A later radio choice replaces it. */
 .enquiry-switch:not(:has(input[name="enquiry-audience"]:checked)):has(#candidates:target) .enquiry-panel-employer {
   display: none;
 }
 
 .enquiry-switch:not(:has(input[name="enquiry-audience"]:checked)):has(#candidates:target) .enquiry-panel-candidate {
   display: block;
+}
+
+.enquiry-switch:not(:has(input[name="enquiry-audience"]:checked)):has(#employers:target) .enquiry-panel-employer {
+  display: block;
+}
+
+.enquiry-switch:not(:has(input[name="enquiry-audience"]:checked)):has(#employers:target) .enquiry-panel-candidate {
+  display: none;
 }
 
 /* Once a radio is selected, that choice replaces a leftover fragment. */

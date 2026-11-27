@@ -1,4 +1,5 @@
 import { jobAdvertIsComplete } from "@/lib/jobs";
+import { withFixtureRequest } from "@/lib/fixture-request";
 import { closingDateHasPassed, getVacancyBySlug } from "@/lib/vacancies";
 import {
   emailDocument,
@@ -64,12 +65,16 @@ export async function POST(request: Request) {
     return invalid(request, enquiryProblems.closed.error, "closed");
   }
 
-  const vacancy = getVacancyBySlug(slug.value);
+  const loaded = await withFixtureRequest(() => {
+    const found = getVacancyBySlug(slug.value);
+    return found ? { found, closed: closingDateHasPassed(found.closingOn) } : null;
+  });
+  const vacancy = loaded?.found;
   const open =
     vacancy &&
     vacancy.status === "open" &&
     vacancy.publicationApproved &&
-    !closingDateHasPassed(vacancy.closingOn) &&
+    !loaded?.closed &&
     jobAdvertIsComplete({
       title: vacancy.title,
       location: vacancy.location,
@@ -82,7 +87,7 @@ export async function POST(request: Request) {
       benefits: vacancy.benefits,
     });
 
-  if (vacancy && closingDateHasPassed(vacancy.closingOn)) {
+  if (loaded?.closed) {
     return invalid(request, enquiryProblems.closed.error, "closed");
   }
 

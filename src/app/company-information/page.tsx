@@ -4,6 +4,10 @@ import { siteConfig } from "@/lib/constants";
 import { createMetadata } from "@/lib/metadata";
 import { getBreadcrumbSchema, getWebPageSchema } from "@/lib/schema";
 
+/** Replace this sentence only after Companies House shows the new office and James approves the exact words. */
+const registeredOfficeDisclosure =
+  "The registered office will be published on this page when it matches the current Companies House record and James has approved the wording. It will appear here only. It will not be shown as a place to visit, on a map, or as a recruitment office.";
+
 export const metadata = createMetadata({
   title: "Company Information",
   description:
@@ -87,10 +91,7 @@ export default function CompanyInformationPage() {
           </figure>
           <h2>Registered office</h2>
           <p>
-            The registered office will be published on this page when it matches
-            the current Companies House record and James has approved the
-            wording. It will appear here only. It will not be shown as a place
-            to visit, on a map, or as a recruitment office.
+            {registeredOfficeDisclosure}
           </p>
           <p>The residential address is not published.</p>
         </div>

@@ -620,26 +620,35 @@ export function EnquiryForms({
   employerDeliveryTest?: boolean;
 }) {
   useEffect(() => {
-    const id =
-      window.location.hash === "#candidates" || defaultTab === "candidate"
-        ? "audience-candidate"
-        : "audience-employer";
-    const choice = document.getElementById(id);
-    if (choice instanceof HTMLInputElement) choice.checked = true;
+    const choose = () => {
+      const id =
+        window.location.hash === "#candidates" || defaultTab === "candidate"
+          ? "audience-candidate"
+          : "audience-employer";
+      const choice = document.getElementById(id);
+      if (choice instanceof HTMLInputElement) choice.checked = true;
+    };
+    choose();
+    window.addEventListener("hashchange", choose);
+    return () => window.removeEventListener("hashchange", choose);
   }, [defaultTab]);
 
   return (
     <div className="enquiry-switch">
-      <div className="mb-8 flex rounded-full border border-brand-200 bg-brand-50/60 p-1" role="radiogroup" aria-label="Who is contacting JLD Recruit">
+      <div className="hash-switch mb-8 flex rounded-full border border-brand-200 bg-brand-50/60 p-1" aria-label="Who is contacting JLD Recruit">
+        <a href="#employers">I&apos;m hiring</a>
+        <a href="#candidates">I&apos;m looking for work</a>
+      </div>
+      <div className="audience-tabs mb-8 flex rounded-full border border-brand-200 bg-brand-50/60 p-1" role="radiogroup" aria-label="Who is contacting JLD Recruit">
         <input className="enquiry-choice" type="radio" name="enquiry-audience" id="audience-employer" />
         <label htmlFor="audience-employer">I&apos;m hiring</label>
         <input className="enquiry-choice" type="radio" name="enquiry-audience" id="audience-candidate" />
         <label htmlFor="audience-candidate">I&apos;m looking for work</label>
       </div>
       <p className="mb-6 text-sm text-navy-700">
-        <a href="#candidates">Register as a candidate</a>
+        <label htmlFor="audience-candidate">Register as a candidate</label>
         {" "}
-        works without JavaScript. Employers can use the hiring form on this page.
+        if you are looking for work. Employers can use the hiring form on this page.
       </p>
 
       <div id="employers" className="enquiry-panel-employer">

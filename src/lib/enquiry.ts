@@ -114,21 +114,51 @@ export function localFixtureSurfaceAllowed() {
 
 function loopbackHostname(value: string) {
   const trimmed = value.trim().toLowerCase();
+  if (!trimmed || /[\s,/]/.test(trimmed)) return false;
   const host = trimmed.startsWith("[") ? trimmed.slice(1, trimmed.indexOf("]")) : trimmed.split(":")[0];
   return host === "127.0.0.1" || host === "localhost" || host === "::1";
 }
 
-/** Extra refusal for a public-looking authority. It does not grant access on its own. */
-export function localRequestAuthority(request: Request) {
-  const values = [request.headers.get("host")];
-  try {
-    values.push(new URL(request.url).host);
-  } catch {
-    values.push("");
+function headerList(value: string | null) {
+  if (value === null) return [];
+  const parts = value.split(",").map((part) => part.trim());
+  return parts.some((part) => part === "") ? null : parts;
+}
+
+function forwardedHosts(value: string | null) {
+  if (value === null) return [];
+  const hosts: string[] = [];
+  for (const part of value.split(",")) {
+    const match = part.match(/(?:^|;)\s*host=("?)([^";]+)\1/i);
+    if (!match) continue;
+    if (!match[2].trim()) return null;
+    hosts.push(match[2].trim());
   }
-  const forwarded = request.headers.get("x-forwarded-host")?.split(",")[0]?.trim();
-  if (forwarded) values.push(forwarded);
-  return values.every((value) => typeof value === "string" && value !== "" && loopbackHostname(value));
+  return hosts;
+}
+
+/**
+ * Every host authority on the request must be loopback.
+ * A list is malformed when it contains a blank entry, and conflicting when any entry is not loopback.
+ * Headers never grant QA on their own.
+ */
+export function localRequestAuthority(request: Request) {
+  const values: string[] = [];
+  const host = request.headers.get("host");
+  if (!host || !loopbackHostname(host)) return false;
+  values.push(host);
+  try {
+    const urlHost = new URL(request.url).host;
+    if (!urlHost || !loopbackHostname(urlHost)) return false;
+    values.push(urlHost);
+  } catch {
+    return false;
+  }
+  const forwardedHost = headerList(request.headers.get("x-forwarded-host"));
+  const forwarded = forwardedHosts(request.headers.get("forwarded"));
+  if (!forwardedHost || !forwarded) return false;
+  values.push(...forwardedHost, ...forwarded);
+  return values.every((value) => loopbackHostname(value));
 }
 
 /** Development tools need the local QA switch and a development process with no hosting variable. */

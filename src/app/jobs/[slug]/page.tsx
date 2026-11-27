@@ -74,10 +74,17 @@ export default async function JobDetailPage({ params }: Props) {
   if (!job) notFound();
   if (job.status === "open" && !jobAdvertIsComplete(job)) notFound();
 
-  const closed = await withFixtureRequest(() => closingDateHasPassed(job.closingDate));
-  const isOpen = job.status === "open" && jobAdvertIsComplete(job) && !closed;
+  const view = await withFixtureRequest(() => {
+    const closed = closingDateHasPassed(job.closingDate);
+    const isOpen = job.status === "open" && jobAdvertIsComplete(job) && !closed;
+    return {
+      closed,
+      isOpen,
+      jobSchema: isOpen ? getJobPostingSchema(job) : null,
+    };
+  });
+  const { closed, isOpen, jobSchema } = view;
   const unavailable = unavailableCopy(closed ? "closed" : job.status);
-  const jobSchema = getJobPostingSchema(job);
   return (
     <>
       <SchemaScript

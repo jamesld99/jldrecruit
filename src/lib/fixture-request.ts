@@ -5,11 +5,13 @@ async function requestAllowsHeaders() {
   try {
     const headerList = await headers();
     const host = headerList.get("host") ?? "";
-    const forwarded = headerList.get("x-forwarded-host");
+    const forwardedHost = headerList.get("x-forwarded-host");
+    const forwarded = headerList.get("forwarded");
     const request = new Request("http://localhost/", {
       headers: {
         host,
-        ...(forwarded ? { "x-forwarded-host": forwarded } : {}),
+        ...(forwardedHost ? { "x-forwarded-host": forwardedHost } : {}),
+        ...(forwarded ? { forwarded } : {}),
       },
     });
     return localRequestAuthority(request);

@@ -10,7 +10,7 @@ import { clearDiscoveryMemory, createGoogleIndexingTransport, createIndexNowTran
 import { emptyLedger, readLedger } from "../src/lib/discovery-ledger.ts";
 import { compareAndSwapDiscoveryState, establishDiscoveryState, readDiscoveryState } from "../src/lib/discovery-git.ts";
 import { closingOnForEarlyClose, closingOnForReopenedVacancy, reviewDueOn, suggestedClosingOn } from "../src/lib/vacancy-lifecycle.ts";
-import { isEnquiryMockTransport, isHostingVariable, localDevelopmentAuthorised, localQaAuthorised, loopbackListenerConfirmed, recordListeningAddress, resetListeningAddresses, reviewFixtureEnabled, reviewsFetchEnabled, setFixtureAuthorityForTests } from "../src/lib/enquiry.ts";
+import { isEnquiryMockTransport, isHostingVariable, localDevelopmentAuthorised, localQaAuthorised, localRequestAuthority, loopbackListenerConfirmed, recordListeningAddress, resetListeningAddresses, reviewFixtureEnabled, reviewsFetchEnabled, setFixtureAuthorityForTests } from "../src/lib/enquiry.ts";
 import { phoneFieldPattern } from "../src/lib/form-patterns.ts";
 import { recruitmentPages } from "../src/lib/recruitment-pages.ts";
 import { sendEnquiryEmail } from "../src/lib/enquiry-server.ts";
@@ -925,6 +925,27 @@ if (locationPages.some((page) => page.overview.some((paragraph) => editorial.tes
 }
 if (locationPages.some((page) => page.overview.some((paragraph) => /listed as regional coverage/.test(paragraph)))) {
   throw new Error("The shared job-card explanation is still in the page introduction");
+}
+const loopbackRequest = (forwarded?: string) => new Request("http://127.0.0.1/", {
+  headers: {
+    host: "127.0.0.1",
+    ...(forwarded === undefined ? {} : { "x-forwarded-host": forwarded }),
+  },
+});
+if (!localRequestAuthority(loopbackRequest())) throw new Error("A plain loopback request was refused");
+if (localRequestAuthority(loopbackRequest("127.0.0.1, example.com"))) {
+  throw new Error("A conflicting forwarded host was accepted");
+}
+if (localRequestAuthority(loopbackRequest("example.com, 127.0.0.1"))) {
+  throw new Error("A public forwarded host was accepted because it was not first");
+}
+if (localRequestAuthority(loopbackRequest("127.0.0.1,"))) throw new Error("A malformed forwarded host was accepted");
+const editorialPages = [
+  ...recruitmentPages.flatMap((page) => page.overview),
+  ...getPublishedInsightArticles().flatMap((article) => (article.sections ?? []).map((section) => section.body)),
+];
+if (editorialPages.some((paragraph) => /keep their own URLs|separate city page|pay figure with pedestrian/i.test(paragraph))) {
+  throw new Error("Site-editor wording is still in a recruitment page or Insight");
 }
 
 const firstParagraphs = locationPages.map((page) => page.overview[0]);
