@@ -17,6 +17,7 @@ import { enquiryResponse, sendEnquiryEmail } from "../src/lib/enquiry-server.ts"
 import { locationPages } from "../src/lib/location-pages.ts";
 import { jobsForLocationPage, vacancyGroup, vacancyIsInArea } from "../src/lib/location-jobs.ts";
 import { currentLocationIsValid, isRelevantExperience } from "../src/lib/candidate-questions.ts";
+import { assertPublishedMetadata } from "./meta-audit.mts";
 
 const originalEnvironment = new Map(Object.entries(process.env));
 
@@ -1035,5 +1036,7 @@ for (const [name, value] of originalEnvironment) {
 for (const name of Object.keys(process.env)) {
   if (!originalEnvironment.has(name)) throw new Error(`The check left ${name} set`);
 }
+
+assertPublishedMetadata();
 
 console.log(`SEO checks passed: ${jobs.length} jobs, ${publishedInsights.length} published insights.`);

@@ -13,7 +13,7 @@ import { getBreadcrumbSchema, getWebPageSchema } from "@/lib/schema";
 export const metadata = createMetadata({
   title: "UK Coverage",
   description:
-    "JLD Recruit Ltd provides specialist recruitment services across England, Scotland, Wales and Northern Ireland. UK-wide recruitment for lift engineering, fire & security, gate & door, refrigeration, automotive and HGV businesses.",
+    "Recruitment across England, Scotland, Wales and Northern Ireland for lift, fire & security, gate & door, refrigeration, automotive and HGV businesses.",
   path: "/uk-coverage",
   keywords: [
     "UK-wide engineering recruitment",

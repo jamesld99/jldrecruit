@@ -431,7 +431,7 @@ export const vacancies: Vacancy[] = [
       "Relevant lift servicing experience is essential.",
       "Relevant lift fault-finding experience is essential.",
     ],
-    seoTitle: "Lift Service and Call Out Engineer, North Wales and North West",
+    seoTitle: "Lift Service Engineer, North Wales and North West",
     metaDescription:
       "Lift servicing and breakdown response role across North Wales and North West England, advertised by JLD Recruit Ltd.",
     approvalNotes: [
@@ -491,7 +491,7 @@ export const vacancies: Vacancy[] = [
       "NVQ Level 3 in Lift Engineering is essential.",
       "Previous lift installation experience is essential.",
     ],
-    seoTitle: "Lift Installation Engineer, Liverpool, Manchester and Stoke",
+    seoTitle: "Lift Installation, Liverpool, Manchester and Stoke",
     metaDescription:
       "Lift installation role across Liverpool, Manchester and Stoke-on-Trent, advertised by JLD Recruit Ltd. Salary up to £50,000.",
     approvalNotes: [
@@ -1166,7 +1166,7 @@ export const vacancies: Vacancy[] = [
     employerConfidential: true,
     seoTitle: "Fire and Security Engineer, Barnstaple",
     metaDescription:
-      "Fire & Security Engineer vacancy in Barnstaple. Installation and commissioning of fire detection, CCTV, access control and intruder alarms. Salary £34,000 – £42,000.",
+      "Fire & Security Engineer vacancy in Barnstaple. Installation of fire detection, CCTV, access control and intruder alarms. Salary £34,000 – £42,000.",
     publicationApproved: true,
     approvalNotes: [
       "Existing URL /jobs/fire-security-engineer-barnstaple kept open. No second Barnstaple fire and security record was added.",

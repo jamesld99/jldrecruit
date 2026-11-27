@@ -9,7 +9,7 @@ import { getBreadcrumbSchema, getWebPageSchema } from "@/lib/schema";
 export const metadata = createMetadata({
   title: "About JLD Recruit Ltd",
   description:
-    `${ukWideServicesSeo} Learn about JLD Recruit Ltd — a family-run UK recruitment agency specialising in lift engineering, fire & security, gate & door, refrigeration, automotive and HGV recruitment.`,
+    "Family-run permanent recruitment across England, Scotland, Wales and Northern Ireland for lift, fire & security, gate & door, refrigeration, automotive and HGV.",
   path: "/about",
   keywords: [
     "lift recruitment agency",

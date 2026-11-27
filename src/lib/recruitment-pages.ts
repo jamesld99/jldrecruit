@@ -44,7 +44,7 @@ export const recruitmentPages: SeoPageContent[] = [
     slug: "automotive-recruitment",
     metaTitle: "Automotive & HGV Recruitment UK",
     metaDescription:
-      "Automotive and HGV recruitment for vehicle technicians, MOT testers, diagnostic technicians, master technicians, HGV mechanics and mobile vehicle technicians UK-wide.",
+      "Permanent automotive and HGV recruitment for vehicle technicians, MOT testers, diagnostic technicians, HGV mechanics and mobile technicians UK-wide.",
     keywords: [
       "automotive recruitment agency",
       "vehicle technician recruitment",
@@ -99,7 +99,7 @@ export const recruitmentPages: SeoPageContent[] = [
     slug: "vehicle-technician-recruitment",
     metaTitle: "Vehicle Technician Recruitment UK",
     metaDescription:
-      "Vehicle technician recruitment for garages, dealerships and motor groups. MOT testers, diagnostic technicians and workshop staff across Devon, Cornwall and the UK.",
+      "Vehicle technician recruitment for garages, dealerships and motor groups. MOT testers and diagnostic technicians across Devon, Cornwall and the UK.",
     keywords: [
       "vehicle technician recruitment",
       "MOT tester recruitment",

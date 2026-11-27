@@ -6,6 +6,7 @@ export type InsightSection = {
 export type InsightArticle = {
   slug: string;
   title: string;
+  metaTitle?: string;
   description: string;
   category: "Salary Guide" | "Recruitment Insight";
   planned: boolean;
@@ -240,6 +241,7 @@ const insightArticleRecords: InsightArticle[] = [
   {
     slug: "why-refrigeration-engineers-are-in-short-supply",
     title: "What Makes a Refrigeration Recruitment Brief Hard to Fill",
+    metaTitle: "Hard-to-Fill Refrigeration Recruitment Briefs",
     description:
       "What to put in a refrigeration or air conditioning brief, and which official sources do not establish a national shortage.",
     category: "Recruitment Insight",

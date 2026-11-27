@@ -13,7 +13,7 @@ export const dynamic = "force-dynamic";
 export const metadata = createMetadata({
   title: "Contact",
   description:
-    "Contact JLD Recruit Ltd for UK-wide recruitment support across England, Scotland, Wales and Northern Ireland. Call 07535 961 452 or email james@jldrecruit.co.uk.",
+    "Contact JLD Recruit Ltd for UK-wide recruitment support across England, Scotland, Wales and Northern Ireland. Call 07535 961 452 or email james@jldrecruit.co.uk",
   path: "/contact",
   keywords: [
     "contact recruitment agency",

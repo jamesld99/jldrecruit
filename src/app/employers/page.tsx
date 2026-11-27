@@ -22,7 +22,7 @@ import { getBreadcrumbSchema, getWebPageSchema } from "@/lib/schema";
 export const metadata = createMetadata({
   title: "Employers",
   description:
-    `${ukWideServicesSeo} JLD Recruit Ltd is a permanent recruitment agency helping UK businesses hire lift engineers, fire & security engineers, gate & door engineers, refrigeration engineers and automotive & HGV technicians.`,
+    "Hiring permanently across England, Scotland, Wales and Northern Ireland for lift, fire & security, gate & door, refrigeration, automotive and HGV engineers.",
   path: "/employers",
   keywords: [
     "permanent recruitment agency",

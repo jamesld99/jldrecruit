@@ -114,7 +114,7 @@ export const servicePages: Record<string, ServicePageContent> = {
     title: "Permanent Recruitment",
     metaTitle: "Permanent Recruitment Agency UK",
     metaDescription:
-      "JLD Recruit Ltd is a permanent recruitment agency for lift engineering, fire & security, automotive and technical roles UK-wide. Fixed-fee, exclusive and retained recruitment with direct access to James.",
+      "Permanent recruitment for lift, fire & security, automotive and technical roles UK-wide. Fixed-fee, exclusive and retained search, with direct access to James.",
     keywords: [
       "permanent recruitment agency",
       "fixed fee recruitment",
