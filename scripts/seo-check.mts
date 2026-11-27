@@ -13,7 +13,7 @@ import { closingOnForEarlyClose, closingOnForReopenedVacancy, reviewDueOn, sugge
 import { isEnquiryMockTransport, isHostingVariable, localDevelopmentAuthorised, localQaAuthorised, localRequestAuthority, localRequestAuthorityValues, loopbackListenerConfirmed, recordListeningAddress, resetListeningAddresses, reviewFixtureEnabled, reviewsFetchEnabled, setFixtureAuthorityForTests } from "../src/lib/enquiry.ts";
 import { phoneFieldPattern } from "../src/lib/form-patterns.ts";
 import { recruitmentPages } from "../src/lib/recruitment-pages.ts";
-import { sendEnquiryEmail } from "../src/lib/enquiry-server.ts";
+import { enquiryResponse, sendEnquiryEmail } from "../src/lib/enquiry-server.ts";
 import { locationPages } from "../src/lib/location-pages.ts";
 import { jobsForLocationPage, vacancyGroup, vacancyIsInArea } from "../src/lib/location-jobs.ts";
 import { currentLocationIsValid, isRelevantExperience } from "../src/lib/candidate-questions.ts";
@@ -854,6 +854,33 @@ const isolatedMissing = await sendEnquiryEmail(isolatedMessage, async () => {
   throw new Error("A missing provider key called the transport");
 });
 if (!("error" in isolatedMissing)) throw new Error("A missing provider key was treated as success");
+const redirectRequest = new Request("http://127.0.0.1/api/enquiry/employer", {
+  headers: {
+    "x-forwarded-host": "www.jldrecruit.co.uk:0",
+    "x-forwarded-proto": "https",
+  },
+});
+const redirectLocation = enquiryResponse(redirectRequest, { ok: true, form: "employer" }).headers.get("location");
+const problemLocation = enquiryResponse(redirectRequest, {
+  ok: false,
+  status: 400,
+  error: "rejected",
+  reason: "rejected",
+}).headers.get("location");
+const testLocation = enquiryResponse(redirectRequest, { ok: true, form: "candidate", testMode: true }).headers.get("location");
+const jsonResponse = enquiryResponse(
+  new Request("http://127.0.0.1/api/enquiry/employer", { headers: { accept: "application/json" } }),
+  { ok: true, form: "application" }
+);
+if (
+  redirectLocation !== "/enquiry/submitted?form=employer" ||
+  problemLocation !== "/enquiry/problem?reason=rejected" ||
+  testLocation !== "/enquiry/submitted?form=candidate&test=1" ||
+  jsonResponse.status !== 200 ||
+  jsonResponse.headers.get("location")
+) {
+  throw new Error("A native enquiry redirect took its authority from a forwarded header");
+}
 if (savedResend === undefined) delete process.env.RESEND_API_KEY;
 else process.env.RESEND_API_KEY = savedResend;
 if (savedTransport === undefined) delete process.env.ENQUIRY_TRANSPORT;

@@ -159,25 +159,16 @@ export function enquiryResponse(request: Request, result: EnquirySuccess | Enqui
   }
 
   const path = result.ok ? "/enquiry/submitted" : "/enquiry/problem";
-  const current = new URL(request.url);
-  const forwardedHost = request.headers.get("x-forwarded-host")?.split(",")[0]?.trim();
-  const host = forwardedHost || request.headers.get("host") || current.host;
-  const proto =
-    request.headers.get("x-forwarded-proto")?.split(",")[0]?.trim() ||
-    current.protocol.replace(":", "") ||
-    "https";
-  let url: URL;
-  try {
-    url = new URL(path, `${proto}://${host}`);
-  } catch {
-    url = new URL(path, current);
-  }
+  const url = new URL(path, "http://localhost");
   if (result.ok) {
     url.searchParams.set("form", result.form);
     if (result.testMode) url.searchParams.set("test", "1");
   } else url.searchParams.set("reason", result.reason);
 
-  return NextResponse.redirect(url, 303);
+  return new NextResponse(null, {
+    status: 303,
+    headers: { Location: `${url.pathname}${url.search}` },
+  });
 }
 
 function failure(reason: EnquiryReason, error = enquiryProblems[reason].error): EnquiryFailure {
