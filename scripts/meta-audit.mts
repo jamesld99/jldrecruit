@@ -149,9 +149,22 @@ const sourceChecks: [string, string][] = [
   ["src/app/company-information/page.tsx", rows.find((row) => row.path === "/company-information")!.description],
 ];
 
+export function publishedMetadataPaths() {
+  return rows.map((row) => row.path);
+}
+
 export function assertPublishedMetadata() {
   const problems: string[] = [];
-  if (rows.length !== 96) problems.push(`Expected 96 published URLs, found ${rows.length}`);
+  const published = new Set(rows.map((row) => row.path));
+  const approvedSitemapPaths = JSON.parse(
+    readFileSync(new URL("./approved-sitemap-paths.json", import.meta.url), "utf8")
+  ) as string[];
+  if (!Array.isArray(approvedSitemapPaths) || approvedSitemapPaths.length !== 96) {
+    problems.push("The approved sitemap list is not the current 96 URLs");
+  }
+  for (const path of approvedSitemapPaths) {
+    if (!published.has(path)) problems.push(`Approved sitemap URL is no longer published: ${path}`);
+  }
   const titles = new Map<string, string[]>();
   const descriptions = new Map<string, string[]>();
   for (const row of rows) {
