@@ -19,7 +19,7 @@ const liftEngineerSalaryGuide: InsightSection[] = [
   {
     heading: "Typical lift engineer salaries in the UK (2026)",
     body:
-      "The National Careers Service profile for a lift engineer, which also covers lift service technicians and escalator engineers, shows £22,000 a year for a starter and £45,000 a year for an experienced worker. That figure was checked on 26 November 2026. It is one national profile for installation, service and repair together. It is not a separate average for service, installation or modernisation, and it is not a London rate.\n\nRoles currently advertised by JLD Recruit sit around the experienced end of that profile, and a management role can sit above it. The London lift service and call-out advert is £42,500 to £50,000. The North Wales and North West service advert is £40,000 to £45,000. The lift installation advert covering Liverpool, Manchester and Stoke is up to £50,000. The Midlands lift service manager advert starts from £50,000. Those are individual adverts, not a national average. Overtime and call-out pay are separate from the advertised basic figure.",
+      "The National Careers Service profile for a lift engineer, which also covers lift service technicians and escalator engineers, shows £22,000 a year for a starter and £45,000 a year for an experienced worker. That figure was checked on 26 November 2026. It is one national profile for installation, service and repair together. It is not a separate average for service, installation or modernisation, and it is not a London rate.\n\nThese JLD Recruit adverts were on the site on 12 November 2026 and are the current examples while they remain open. The London lift service and call-out advert is £42,500 to £50,000. The North Wales and North West service advert is £40,000 to £45,000. The lift installation advert covering Liverpool, Manchester and Stoke is up to £50,000. The Midlands lift service manager advert starts from £50,000. Those are individual adverts, not a national average. Overtime and call-out pay are separate from the advertised basic figure.",
   },
   {
     heading: "What drives pay differences",
@@ -34,7 +34,7 @@ const liftEngineerSalaryGuide: InsightSection[] = [
   {
     heading: "How to use this guide",
     body:
-      "Use the National Careers Service profile as the national background, then compare it with the actual service, installation or management role. The current JLD Recruit adverts above are examples, not a promise of what every employer pays.\n\nIf you are hiring, send the area, the type of lift work and the salary through the contact form. Current lift vacancies are on the jobs page, and the reasons these roles take time are explained in the lift recruitment article.",
+      "Use the National Careers Service profile as the national background, then compare it with the actual service, installation or management role. The current JLD Recruit adverts above are examples, not a promise of what every employer pays.\n\nIf you are hiring, send the area, the type of lift work and the salary through the contact form. Current lift vacancies are on the jobs page, and the separate article, Why Lift Engineers Are Difficult To Recruit, explains why a mixed brief takes longer.",
   },
 ];
 
@@ -47,17 +47,17 @@ const fireSecuritySalaryGuide: InsightSection[] = [
   {
     heading: "What affects fire & security pay",
     body:
-      "Certifications and standards knowledge have a direct impact on salary. Ask which British Standards apply, including BS 5839 where the work is fire detection, and which qualifications the site actually requires, such as FIA units, an ECS card or CSCS. Compare offers on the systems, the qualification and the responsibility, rather than assuming one package is easier to fill.\n\nThe national profiles do not publish a regional percentage. A package in one city can differ from another, but this guide does not state a London or South East premium.\n\nThe split between maintenance and installation also affects pay. Maintenance engineers on structured routes may trade slightly lower base salaries for predictable hours, while installation and commissioning roles often include travel, project bonuses or overtime that increases total earnings. If a site needs security clearance, say so in the brief. This guide does not claim that clearance produces a fixed premium.",
+      "Check certifications and the relevant standards against the actual package. Ask which British Standards apply, including BS 5839 where the work is fire detection, and which qualifications the site actually requires, such as FIA units, an ECS card or CSCS. Compare the systems, the qualification and the responsibility on the offer in front of you.\n\nThe national profiles do not publish a regional percentage. A package in one city can differ from another. Treat any London or South East difference as something to check on that offer, not as a published premium.\n\nMaintenance and installation can be packaged differently. A maintenance round may exchange some basic pay for predictable hours. Installation and commissioning may add travel, a project bonus or overtime. If a site needs security clearance, say so in the brief and compare that package on its own. This guide does not turn clearance into a fixed premium.",
   },
   {
     heading: "CCTV, access control and intruder alarms",
     body:
-      "Multi-discipline engineers who can work across intruder alarm, CCTV and access control systems are particularly valuable to growing installers expanding their service offering. Employers often pay a premium for engineers who can programme, test and commission without constant senior supervision.\n\nPure CCTV-only or access-control-only roles exist, but many permanent vacancies JLD Recruit Ltd handles ask for breadth — especially in regional companies where engineers cover varied sites rather than specialising on a single product line. Candidates with IP networking knowledge and experience integrating systems are increasingly sought after as more sites move away from purely standalone equipment.\n\nFor employers, being clear about the actual day-to-day mix (installation vs maintenance, commercial vs domestic, travel expectations) helps set a realistic salary and reduces time-to-hire.",
+      "An engineer who can programme, test and commission intruder alarms, CCTV and access control is a different brief from a single-system role. Ask whether the package reflects that breadth. This guide does not state a separate premium for it.\n\nSome permanent vacancies ask for more than one system, especially where an engineer covers several kinds of site. IP networking and system integration belong in the brief only when the work needs them.\n\nSay whether the day is installation or maintenance, commercial or domestic, and how much travel is expected. The hiring guide sets out a short brief you can send.",
   },
   {
     heading: "Next steps for employers and candidates",
     body:
-      "Use the National Careers Service range as background, then price the actual mix of systems, travel and call-out. Do not treat one South West advert as the UK rate.\n\nJLD Recruit Ltd recruits fire alarm, intruder, CCTV and access control engineers on a permanent basis. The practical hiring notes are on the fire and security recruitment guide. Current vacancies are on the jobs page, and employers can send a brief through the contact form.",
+      "Use the National Careers Service range as background, then price the actual mix of systems, travel and call-out. Do not treat one South West advert as the UK rate.\n\nJLD Recruit Ltd recruits fire alarm, intruder, CCTV and access control engineers on a permanent basis. The practical hiring notes are in How To Recruit Fire & Security Engineers. Current vacancies are on the jobs page, and employers can send a brief through the contact form.",
   },
 ];
 
@@ -70,17 +70,17 @@ const vehicleTechnicianSalaryGuide: InsightSection[] = [
   {
     heading: "MOT testers, diagnostics and workshop seniority",
     body:
-      "MOT licence status remains one of the clearest pay differentiators in automotive recruitment. Technicians who can MOT test as well as service and repair are more valuable to busy workshops — many employers advertise £30,000 – £50,000 bands with MOT licence listed as beneficial rather than essential, because they will support the right candidate through testing qualifications.\n\nDiagnostic capability is the other major factor separating mid-range from upper-range pay. Technicians comfortable with fault finding, scan tools, electrical diagnostics and complex repairs on modern vehicles command stronger packages than those limited to basic servicing. Prestige, EV-ready and main-dealer environments pay a premium for this skill set.\n\nWorkshop seniority and responsibility also move salaries. Master technicians, team leaders and those who can mentor apprentices sit above standard technician pay, even within the same employer group.",
+      "The Barnstaple and Torquay MOT adverts, on the site since 14 May 2026, are £30,000 to £50,000. That is the band on those two adverts. It is not a count of how many employers advertise that range, and it is not a separate MOT premium.\n\nDiagnostic work, prestige workshops and main-dealer roles need their own comparison. This guide does not state a diagnostic or prestige premium. Use the basic pay on the advert you are comparing.\n\nA master technician, team leader or mentor may be offered more than a standard technician by the same employer. Ask for that difference on the offer rather than treating it as a national band.",
   },
   {
     heading: "Regional and employer differences",
     body:
-      "This guide does not claim that regional pay differences are narrowing, and it does not treat one group of adverts as a market rate. Separate MOT testing, diagnostics and general workshop work when you compare a package. The Bournemouth independent workshop advert is £32,000 to £40,000 and is one dated example, not a South West average.\n\nA useful brief says whether Saturdays are worked, how basic pay differs from bonus or overtime, and which MOT class is required. Devon workshops and the live examples are linked from the vehicle technician pages while those adverts remain open.",
+      "This guide does not claim that regional pay differences are narrowing, and it does not treat one group of adverts as a market rate. Separate MOT testing, diagnostics and general workshop work when you compare a package. The Bournemouth independent workshop advert is £32,000 to £40,000 and is one dated example, not a South West average.\n\nA useful brief says whether Saturdays are worked, how basic pay differs from bonus or overtime, and which MOT class is required. The Devon page, the Bournemouth advert, and the Barnstaple and Torquay MOT adverts are linked while those vacancies remain open.",
   },
   {
     heading: "Using this guide to hire or job hunt",
     body:
-      "These salary ranges are based on permanent packages for employed vehicle technicians and MOT testers in 2026, cross-referenced against live and recent roles handled by JLD Recruit Ltd. Total earnings may be higher where overtime, productivity bonuses or shift allowances apply.\n\nEmployers looking for vehicle technicians, MOT testers or diagnostic specialists can submit a vacancy via our contact page. Candidates should browse our current automotive jobs or register interest with a CV — our service is free for job seekers and focuses on permanent placements UK-wide.",
+      "Use the National Careers Service range as the national background, then compare the dated adverts above. Those adverts are examples from JLD Recruit, not a survey of every employer. Total earnings may be higher where overtime, productivity bonuses or shift allowances apply.\n\nEmployers looking for vehicle technicians, MOT testers or diagnostic specialists can submit a vacancy via our contact page. Candidates should browse our current automotive jobs or register interest with a CV — our service is free for job seekers and focuses on permanent placements UK-wide.",
   },
 ];
 
@@ -124,7 +124,7 @@ const insightArticleRecords: InsightArticle[] = [
       {
         heading: "What a current advert shows",
         body:
-          "JLD Recruit is currently advertising an air conditioning service engineer role in Cambridge at £40,000 to £50,000. That is one permanent service advert. It is not a national refrigeration average, and it should not be used as the pay for a different type of plant or a different area.\n\nIf you are hiring, describe the equipment, the area and whether there is call-out, then use the employer form. The refrigeration recruitment page explains the distinctions we recruit for.",
+          "JLD Recruit advertised an air conditioning service engineer role in Cambridge at £40,000 to £50,000 on 12 November 2026. It remains the current air conditioning example while that vacancy is open. It is one permanent service advert, not a national refrigeration average.\n\nIf you are hiring, describe the equipment, the area and whether there is call-out, then use the employer form. The refrigeration recruitment page and the article on what makes the brief hard to fill explain the distinctions.",
       },
     ],
   },
@@ -144,7 +144,7 @@ const insightArticleRecords: InsightArticle[] = [
       {
         heading: "Installation and service are different offers",
         body:
-          "An installer who measures openings, fits drives and commissions a new door is doing different work from a service engineer who repairs faults on an existing gate or shutter. Travel, groundworks and call-out change the package again. Overtime and call-out should stay out of the basic salary. A pedestrian door figure should not be copied onto a gate or industrial door advert.",
+          "An installer who measures openings, fits drives and commissions a new door is doing different work from a service engineer who repairs faults on an existing gate or shutter. When you compare an offer, separate basic pay, the rota, travel and call-out. A pedestrian door figure should stay with pedestrian doors. It is not the pay for a gate, barrier or industrial shutter.",
       },
       {
         heading: "Current advertised examples",
@@ -169,7 +169,7 @@ const insightArticleRecords: InsightArticle[] = [
       {
         heading: "Basic pay, overtime and a current advert",
         body:
-          "JLD Recruit is advertising an HGV mechanic and technician role in Tipton at £40,000 to £50,000. That sits inside the experienced part of the national profile. It is one West Midlands workshop advert, not the UK average and not a Glasgow rate. The Preston advert is described as approximately £24.60 per hour depending on experience, so it is not used here as a confirmed basic rate.\n\nOvertime, weekend work and a bonus are separate from the basic salary. Do not add them into the advertised figure unless the employer has confirmed that they are part of basic pay.",
+          "JLD Recruit is advertising an HGV mechanic and technician role in Tipton at £40,000 to £50,000. That sits inside the experienced part of the national profile. It is one West Midlands workshop advert, not the UK average and not a Glasgow rate. The Preston advert is described as approximately £24.60 per hour depending on experience, so it is not used here as a confirmed basic rate.\n\nCheck four things on the offer: basic pay, the shift, call-out, and any premium. A regional premium belongs in the offer only when the employer can evidence it. Overtime, weekend work and a bonus stay separate from basic pay unless the employer has confirmed that they are included.",
       },
       {
         heading: "Scotland and the rest of the UK",
@@ -198,7 +198,7 @@ const insightArticleRecords: InsightArticle[] = [
       {
         heading: "The roles are not interchangeable",
         body:
-          "A lift service engineer who covers a planned route and breakdowns is not the same hire as an installation engineer or a modernisation engineer. Employers get a slower shortlist when the advert mixes those duties, or when it asks for every manufacturer and every qualification at once. Write the advert for the work the person will actually do.",
+          "A lift service engineer who covers a planned route and breakdowns is not the same hire as an installation engineer or a modernisation engineer. A service patch is the route they cover. A fixed base is where they start. Employers get a slower shortlist when the advert mixes those duties, or when it asks for every manufacturer and every qualification at once. Routine servicing is also not a statutory thorough examination. The Health and Safety Executive explains that difference, and the salary guide links it.",
       },
       {
         heading: "What usually slows a search",
@@ -233,15 +233,15 @@ const insightArticleRecords: InsightArticle[] = [
       {
         heading: "The employer next step",
         body:
-          "Send the location, the systems, the salary range and how quickly you need someone. JLD Recruit uses that brief to approach engineers who are not sitting on job boards. You can start from the employer form, or read the fire and security recruitment page for the disciplines we cover.",
+          "A usable brief can be this short: the systems, whether the work is service, installation or commissioning, the towns in the patch, any call-out, the qualifications the site actually requires, the salary range, and when you need someone to start. JLD Recruit uses that to approach engineers who are not sitting on job boards. Send it through the employer form, or start from the fire and security recruitment page.",
       },
     ],
   },
   {
     slug: "why-refrigeration-engineers-are-in-short-supply",
-    title: "Why Refrigeration Engineers Are In Short Supply",
+    title: "What Makes a Refrigeration Recruitment Brief Hard to Fill",
     description:
-      "Why refrigeration and air conditioning service roles need a clear brief, and how employers can respond.",
+      "What to put in a refrigeration or air conditioning brief, and which official sources do not establish a national shortage.",
     category: "Recruitment Insight",
     planned: false,
     sections: [
@@ -253,7 +253,7 @@ const insightArticleRecords: InsightArticle[] = [
       {
         heading: "What makes the search harder",
         body:
-          "The work is often mobile, with call-out and travel. Engineers who already have a manageable round will not move for an unclear patch or an unnamed package. F-gas and manufacturer experience matter for some roles and not for others, so they should be stated only when the job needs them. This article does not quote a national shortage figure, because a single official number does not describe every refrigeration or air conditioning job.",
+          "The work is often mobile, with call-out and travel. Engineers who already have a manageable round will not move for an unclear patch or an unnamed package. F-gas and manufacturer experience matter for some roles and not for others, so they should be stated only when the job needs them. The National Careers Service and F-gas guidance explain the occupation and the qualification. They do not establish a national shortage, so this article does not quote one.",
       },
       {
         heading: "A practical response",
@@ -272,6 +272,7 @@ const insightSupport: Record<string, Pick<InsightArticle, "references" | "relate
     ],
     relatedLinks: [
       { label: "Lift engineer recruitment", href: "/recruitment/lift-engineer-recruitment" },
+      { label: "Why lift engineers are difficult to recruit", href: "/insights/why-lift-engineers-are-difficult-to-recruit" },
       { label: "London lift service and call-out engineer", href: "/jobs/lift-service-call-out-engineer-london" },
       { label: "Current jobs", href: "/jobs" },
     ],
@@ -282,6 +283,7 @@ const insightSupport: Record<string, Pick<InsightArticle, "references" | "relate
       { label: "National Careers Service: Fire safety engineer", href: "https://nationalcareers.service.gov.uk/job-profiles/fire-safety-engineer" },
     ],
     relatedLinks: [
+      { label: "How to recruit fire and security engineers", href: "/insights/how-to-recruit-fire-security-engineers" },
       { label: "Fire and security recruitment", href: "/recruitment/fire-security-recruitment" },
       { label: "Current jobs", href: "/jobs" },
     ],
@@ -290,6 +292,10 @@ const insightSupport: Record<string, Pick<InsightArticle, "references" | "relate
     references: [{ label: "National Careers Service: Motor mechanic", href: "https://nationalcareers.service.gov.uk/job-profiles/motor-mechanic" }],
     relatedLinks: [
       { label: "Vehicle technician recruitment", href: "/recruitment/vehicle-technician-recruitment" },
+      { label: "Devon vehicle technicians", href: "/locations/vehicle-technician-recruitment-devon" },
+      { label: "Bournemouth vehicle technician", href: "/jobs/motor-vehicle-technician-bournemouth" },
+      { label: "Barnstaple MOT tester", href: "/jobs/vehicle-technician-mot-barnstaple" },
+      { label: "Torquay MOT tester", href: "/jobs/vehicle-technician-mot-torquay" },
       { label: "Automotive recruitment", href: "/recruitment/automotive-recruitment" },
       { label: "Current jobs", href: "/jobs" },
     ],
@@ -300,6 +306,8 @@ const insightSupport: Record<string, Pick<InsightArticle, "references" | "relate
       { label: "F-gas qualifications", href: "https://www.gov.uk/guidance/qualifications-required-to-work-on-equipment-containing-f-gas" },
     ],
     relatedLinks: [
+      { label: "Cambridge air conditioning service engineer", href: "/jobs/air-conditioning-service-engineer-cambridge" },
+      { label: "What makes a refrigeration brief hard to fill", href: "/insights/why-refrigeration-engineers-are-in-short-supply" },
       { label: "Refrigeration recruitment", href: "/recruitment/refrigeration-recruitment" },
       { label: "Current jobs", href: "/jobs" },
     ],
@@ -308,6 +316,9 @@ const insightSupport: Record<string, Pick<InsightArticle, "references" | "relate
     sourceScope: { pedestrianDoorPayIsNotGateEngineerPay: true },
     references: [{ label: "Skills England occupation OCC0373: powered pedestrian door installer and service engineer", href: "https://occupational-maps.skillsengland.education.gov.uk/maps/occupation/OCC0373" }],
     relatedLinks: [
+      { label: "Milton Keynes automated gate installation", href: "/jobs/automated-gate-installation-engineer-milton-keynes" },
+      { label: "Royston automated gate service", href: "/jobs/automated-gate-service-engineer-royston" },
+      { label: "Stockton industrial door fitter", href: "/jobs/industrial-door-roller-shutter-fitter-stockton-on-tees" },
       { label: "Gate and door recruitment", href: "/recruitment/gate-door-recruitment" },
       { label: "Current jobs", href: "/jobs" },
     ],
@@ -322,7 +333,10 @@ const insightSupport: Record<string, Pick<InsightArticle, "references" | "relate
     ],
   },
   "why-lift-engineers-are-difficult-to-recruit": {
-    references: [{ label: "National Careers Service: Lift engineer", href: "https://nationalcareers.service.gov.uk/job-profiles/lift-engineer" }],
+    references: [
+      { label: "National Careers Service: Lift engineer", href: "https://nationalcareers.service.gov.uk/job-profiles/lift-engineer" },
+      { label: "HSE: Thorough examinations and inspections of lifting equipment", href: "https://www.hse.gov.uk/work-equipment-machinery/thorough-examinations-lifting-equipment.htm" },
+    ],
     relatedLinks: [
       { label: "Lift engineer salary guide", href: "/insights/lift-engineer-salary-guide-2026" },
       { label: "Lift engineer recruitment", href: "/recruitment/lift-engineer-recruitment" },

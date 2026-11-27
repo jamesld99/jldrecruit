@@ -94,9 +94,75 @@ export default function UkCoveragePage() {
               Wales and Northern Ireland are part of that UK service. Cardiff,
               Swansea and Belfast do not have separate location pages because
               there is not a separate local vacancy set to publish. An employer
-              in Wales or Northern Ireland uses the national recruitment page for
-              the trade, and any open vacancy keeps the place named on the advert.
+              names the town, the service patch and the travel on the national
+              page for the trade. Any open vacancy keeps the place named on the advert.
             </p>
+          </div>
+        </div>
+      </section>
+
+      <section className="py-16 lg:py-20">
+        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+          <SectionHeading
+            eyebrow="Four nations"
+            title="How to brief the search"
+            description="Use the trade page, then name the town, the service patch and the travel. A city page is linked only where one already exists."
+            align="left"
+          />
+          <div className="mt-10 grid gap-6 lg:grid-cols-2">
+            <article className="rounded-2xl border border-brand-100 bg-white p-6">
+              <h2 className="text-xl font-bold text-navy-900">England</h2>
+              <p className="mt-3 text-sm leading-relaxed text-navy-700">
+                Choose the trade, then the town page where one exists. A Devon MOT workshop uses the Devon vehicle page and names the town, the MOT class and the Saturday rota. A London, Midlands or northern depot uses the matching page and states the base and how far the engineer travels.
+              </p>
+              <p className="mt-4">
+                <Link href="/recruitment/automotive-recruitment" className="font-semibold text-brand-700 hover:text-brand-500">
+                  Automotive, vehicle and HGV routes
+                </Link>
+              </p>
+            </article>
+            <article className="rounded-2xl border border-brand-100 bg-white p-6">
+              <h2 className="text-xl font-bold text-navy-900">Scotland</h2>
+              <p className="mt-3 text-sm leading-relaxed text-navy-700">
+                Glasgow has HGV and lift pages. Another Scottish depot uses the national page for the trade. Name the town, whether the work is a workshop or a service patch, and the travel. There is no Glasgow office.
+              </p>
+              <p className="mt-4 flex flex-col gap-2">
+                <Link href="/locations/hgv-recruitment-glasgow" className="font-semibold text-brand-700 hover:text-brand-500">
+                  HGV recruitment in Glasgow
+                </Link>
+                <Link href="/locations/lift-engineer-recruitment-glasgow" className="font-semibold text-brand-700 hover:text-brand-500">
+                  Lift recruitment in Glasgow
+                </Link>
+              </p>
+            </article>
+            <article id="wales" className="rounded-2xl border border-brand-100 bg-white p-6">
+              <h2 className="text-xl font-bold text-navy-900">Wales</h2>
+              <p className="mt-3 text-sm leading-relaxed text-navy-700">
+                An employer in Cardiff, Swansea or elsewhere in Wales uses the national page for the trade. State the town, the service patch and how far people travel. The North Wales and North West lift advert keeps both areas in its own name. It is not a Cardiff workplace.
+              </p>
+              <p className="mt-4 flex flex-col gap-2">
+                <Link href="/sectors" className="font-semibold text-brand-700 hover:text-brand-500">
+                  Choose the trade
+                </Link>
+                <Link href="/recruitment/lift-engineer-recruitment" className="font-semibold text-brand-700 hover:text-brand-500">
+                  Lift engineer recruitment
+                </Link>
+              </p>
+            </article>
+            <article id="northern-ireland" className="rounded-2xl border border-brand-100 bg-white p-6">
+              <h2 className="text-xl font-bold text-navy-900">Northern Ireland</h2>
+              <p className="mt-3 text-sm leading-relaxed text-navy-700">
+                Belfast and the rest of Northern Ireland use the national page for the trade. Name the depot or site, the patch and the travel. There is no Belfast office and no separate city page.
+              </p>
+              <p className="mt-4 flex flex-col gap-2">
+                <Link href="/sectors" className="font-semibold text-brand-700 hover:text-brand-500">
+                  Choose the trade
+                </Link>
+                <Link href="/recruitment/hgv-recruitment" className="font-semibold text-brand-700 hover:text-brand-500">
+                  HGV technician recruitment
+                </Link>
+              </p>
+            </article>
           </div>
         </div>
       </section>

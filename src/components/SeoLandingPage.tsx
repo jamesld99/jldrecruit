@@ -20,6 +20,8 @@ export type SeoLandingContent = {
   roles: string[];
   faqs: { question: string; answer: string }[];
   relatedLinks: { label: string; href: string }[];
+  employerPaths?: { label: string; href: string }[];
+  vacancyNote?: string;
   breadcrumbParent?: { name: string; url: string };
   pagePath: string;
   absoluteTitle?: boolean;
@@ -90,6 +92,17 @@ export function SeoLandingPage({ content }: { content: SeoLandingContent }) {
                 {content.overview.map((paragraph) => (
                   <p key={paragraph.slice(0, 40)}>{paragraph}</p>
                 ))}
+                {content.employerPaths && content.employerPaths.length > 0 ? (
+                  <ul className="space-y-2">
+                    {content.employerPaths.map((link) => (
+                      <li key={link.href}>
+                        <Link href={link.href} className="font-semibold text-brand-700 hover:text-brand-500">
+                          {link.label}
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                ) : null}
                 <p className="text-sm leading-relaxed text-navy-600">
                   {ukWideRecruitmentSeo}
                 </p>
@@ -136,6 +149,9 @@ export function SeoLandingPage({ content }: { content: SeoLandingContent }) {
         <section className="pb-4">
           <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
             <h2 className="text-lg font-bold text-navy-900">Vacancies based in this area</h2>
+            {content.vacancyNote ? (
+              <p className="mt-2 max-w-3xl text-sm leading-relaxed text-navy-700">{content.vacancyNote}</p>
+            ) : null}
             <ul className="mt-4 space-y-3">
               {content.currentVacancies.map((vacancy) => (
                 <li key={vacancy.href}>
@@ -155,7 +171,7 @@ export function SeoLandingPage({ content }: { content: SeoLandingContent }) {
           <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
             <h2 className="text-lg font-bold text-navy-900">Vacancies covering a wider area</h2>
             <p className="mt-2 max-w-3xl text-sm leading-relaxed text-navy-700">
-              These adverts name more than one workplace or a regional patch. Every town on the advert still applies.
+              These adverts name more than one workplace or a service patch. A service patch is the area someone covers. It is not one fixed base, and every town on the advert still applies.
             </p>
             <ul className="mt-4 space-y-3">
               {content.regionalVacancies.map((vacancy) => (

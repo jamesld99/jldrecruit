@@ -11,6 +11,8 @@ export type SeoPageContent = {
   roles: string[];
   faqs: { question: string; answer: string }[];
   relatedLinks: { label: string; href: string }[];
+  employerPaths?: { label: string; href: string }[];
+  vacancyNote?: string;
   absoluteTitle?: boolean;
 };
 
@@ -55,9 +57,14 @@ export const recruitmentPages: SeoPageContent[] = [
       "UK automotive recruitment for garages, dealerships and fleet workshops. Light vehicle and MOT hiring, and HGV workshop hiring, each have their own page.",
     overview: [
       "This is the broader page for permanent automotive recruitment. It is for garages, dealerships and fleet workshops, not for manufacturing, OEM engineering or car sales.",
-      "Hire a vehicle technician or MOT tester when the vacancy is light vehicle, diagnostics or MOT. Recruit HGV technicians for a fleet workshop when the vacancy is heavy commercial vehicles. Those are different searches and they stay on their own URLs.",
+      "Choose the workshop before you send the brief. Light vehicle, diagnostics and MOT testing stay on the vehicle technician page. A heavy commercial workshop stays on the HGV page. Both links are the next step, and the two searches keep their own URLs.",
       "Discuss a vacancy with James and tell him the workplace, the vehicles and whether the hire is a one-off or a repeated workshop need. Permanent recruitment is the service. Temporary cover is not.",
       "We recruit permanently for garages, dealerships, fleet operators and motor groups across England, Scotland, Wales and Northern Ireland.",
+    ],
+    employerPaths: [
+      { label: "Light vehicle and MOT tester recruitment", href: "/recruitment/vehicle-technician-recruitment" },
+      { label: "HGV and fleet workshop recruitment", href: "/recruitment/hgv-recruitment" },
+      { label: "Discuss an automotive vacancy with James", href: "/contact" },
     ],
     whyChoose: sharedWhyChoose,
     roles: [
@@ -104,10 +111,18 @@ export const recruitmentPages: SeoPageContent[] = [
     heroDescription:
       "Hiring a vehicle technician or MOT tester? This page is for permanent workshop roles at garages, dealerships and motor groups across the UK.",
     overview: [
-      "Hiring a vehicle technician or MOT tester? Tell James whether the role is MOT and repair, diagnostics or servicing, which MOT class and authorisation are required, and whether Saturdays are worked. Basic pay and any bonus should be separate.",
-      "That is where our proactive approach makes the difference. We headhunt, source and screen vehicle technicians, MOT testers and diagnostic specialists who match your workshop requirements, culture and salary expectations.",
-      "We are particularly active in the South West — recruiting vehicle technicians in Devon, Cornwall, Dorset and surrounding areas — while also supporting employers nationwide.",
-      "Whether you need one technician for a stable long-term role or multiple MOT testers for a growing motor group, we provide honest timelines, clear communication and a recruiter you can speak to directly.",
+      "Tell James the workshop, whether the role is MOT and repair, diagnostics or servicing, which MOT class and authorisation are required, and whether Saturdays are worked. Keep basic pay and any bonus separate.",
+      "We headhunt, source and screen vehicle technicians, MOT testers and diagnostic specialists who match your workshop, the vehicles it sees, and the salary you can offer.",
+      "Devon and Dorset each have current workshop examples. The Barnstaple and Torquay MOT adverts stay on those towns, and the Bournemouth advert stays in Bournemouth. A candidate registers separately from this employer brief.",
+      "Whether you need one technician for a stable long-term role or several MOT testers for a motor group, you deal directly with James.",
+    ],
+    employerPaths: [
+      { label: "Devon workshops", href: "/locations/vehicle-technician-recruitment-devon" },
+      { label: "Bournemouth workshop advert", href: "/jobs/motor-vehicle-technician-bournemouth" },
+      { label: "Barnstaple MOT advert", href: "/jobs/vehicle-technician-mot-barnstaple" },
+      { label: "Torquay MOT advert", href: "/jobs/vehicle-technician-mot-torquay" },
+      { label: "Vehicle technician salary guide", href: "/insights/vehicle-technician-salary-guide-2026" },
+      { label: "Candidates: register separately", href: "/job-seekers" },
     ],
     whyChoose: sharedWhyChoose,
     roles: [
@@ -159,8 +174,15 @@ export const recruitmentPages: SeoPageContent[] = [
       "JLD Recruit Ltd recruits HGV technicians and commercial vehicle mechanics for independent workshops, fleet maintenance teams and transport operators who need reliable, experienced technical staff.",
       "Our proactive sourcing approach reaches candidates who may not be actively searching — including employed technicians open to the right opportunity.",
       "We support permanent HGV recruitment UK-wide for workshops, fleet operators and transport businesses.",
-      "Hiring an HGV technician or mechanic? Separate a depot workshop, a fleet workshop and mobile coverage, and say whether the role needs trailer work, diagnostics or a particular shift. Use this page for permanent HGV technician recruitment. It is not HGV driver recruitment, emergency recovery or temporary cover. Light vehicle and MOT hiring stays on the vehicle technician page.",
-      "Scotland and Glasgow are part of the same UK service. The Glasgow HGV page explains that local search without suggesting a Glasgow office.",
+      "Separate a depot workshop, a fleet workshop and mobile coverage, and say whether the role needs trailer work, diagnostics or a particular shift. This page is permanent HGV technician recruitment. It is not HGV driver recruitment, emergency recovery or temporary cover. Light vehicle and MOT hiring stays on the vehicle technician page.",
+      "To brief the vacancy, use the contact form and name the depot town, the service patch and the travel. Employers in Wales and Northern Ireland start here and on the UK coverage guide, because those nations do not have a separate city page. Scotland can start from the Glasgow page. That page does not add a Glasgow office.",
+    ],
+    employerPaths: [
+      { label: "Discuss an HGV vacancy with James", href: "/contact" },
+      { label: "UK coverage, including Wales", href: "/uk-coverage#wales" },
+      { label: "Northern Ireland briefing route", href: "/uk-coverage#northern-ireland" },
+      { label: "HGV recruitment in Glasgow", href: "/locations/hgv-recruitment-glasgow" },
+      { label: "HGV technician salary guide", href: "/insights/hgv-technician-salary-guide-2026" },
     ],
     whyChoose: sharedWhyChoose,
     roles: [
@@ -201,10 +223,17 @@ export const recruitmentPages: SeoPageContent[] = [
     heroDescription:
       "Specialist lift engineer recruitment for service, repair, installation and maintenance roles with lift companies and building services providers across the UK.",
     overview: [
-      "Need a lift engineer for a service route, repairs, installation or modernisation? Those are different briefs. Tell James the equipment, the patch, the call-out rota and whether a qualification such as NVQ is genuinely required. Routine servicing is not the same job as a statutory thorough examination.",
+      "A service route, repairs, installation and modernisation are different briefs. Tell James the equipment, the patch, the call-out rota and whether a qualification such as NVQ is genuinely required. Routine servicing is not the same job as a statutory thorough examination. The salary guide links the Health and Safety Executive explanation, and the hiring article sets out why a mixed brief takes longer.",
       "We recruit lift engineers, escalator engineers, lift service engineers and installation engineers for lift companies, building services providers and maintenance contractors.",
       "Our headhunting approach reaches experienced lift engineers who may not be actively applying online — particularly important for hard-to-fill service and installation roles.",
-      "Whether you need a lift service engineer in London, Birmingham, Manchester or the South West, we provide personal, proactive recruitment support with direct access to James throughout.",
+      "Whether you need a lift service engineer in London, Birmingham, Manchester or the South West, you deal directly with James. A service patch is the route the engineer covers. A fixed base is where they start. An advert that names several cities is wider coverage, not one reporting base.",
+    ],
+    vacancyNote:
+      "A service patch is the route an engineer covers. A fixed base is the place they start from. An advert that names several cities is wider coverage, not one reporting base.",
+    employerPaths: [
+      { label: "Why lift roles take longer to fill", href: "/insights/why-lift-engineers-are-difficult-to-recruit" },
+      { label: "Lift salary guide and thorough examination", href: "/insights/lift-engineer-salary-guide-2026" },
+      { label: "Discuss a lift vacancy with James", href: "/contact" },
     ],
     whyChoose: sharedWhyChoose,
     roles: [
@@ -249,7 +278,13 @@ export const recruitmentPages: SeoPageContent[] = [
       "This page is for fire alarm, detection and electronic security recruitment: CCTV, access control, intruder alarms, commissioning and maintenance. It is not fire strategy or building-design consultancy. A useful brief names the systems, whether the work is service or installation, and the patch or on-call rota.",
       "We recruit fire alarm engineers, security engineers, CCTV installers and access control engineers for growing fire and security companies, integrators and maintenance providers.",
       "From installation and commissioning engineers to service and maintenance specialists, we use proactive sourcing to reach candidates with the right mix of experience and qualifications.",
-      "We are actively recruiting fire and security engineers in Devon, Cornwall, the Midlands, London and Birmingham — view our current jobs for live vacancies.",
+      "The service covers employers across the UK, including Devon, Cornwall, the Midlands, London and Birmingham. A live vacancy is only a role on the jobs list. Current examples include Barnstaple, Liverpool, Manchester and the surrounding area, Castleford, Hale, and a North West commissioning brief.",
+    ],
+    employerPaths: [
+      { label: "How to brief a fire and security vacancy", href: "/insights/how-to-recruit-fire-security-engineers" },
+      { label: "Fire and security salary guide", href: "/insights/fire-security-engineer-salary-guide-2026" },
+      { label: "Current fire and security jobs", href: "/jobs" },
+      { label: "Discuss a fire and security vacancy with James", href: "/contact" },
     ],
     whyChoose: sharedWhyChoose,
     roles: [
@@ -292,10 +327,15 @@ export const recruitmentPages: SeoPageContent[] = [
     heroDescription:
       "Recruitment for refrigeration engineers, air conditioning engineers, HVAC engineers and F-Gas qualified technicians across commercial, industrial and domestic sectors.",
     overview: [
-      "Tell James what the engineer will work on, whether it is refrigeration or air conditioning, whether the work is service or installation, the travel patch and the call-out rota. F-gas qualifications matter only when the equipment contains those gases. Other building services are not part of this offer.",
-      "We recruit refrigeration engineers, air conditioning engineers, HVAC engineers and F-Gas technicians for service companies, facilities management businesses and specialist contractors.",
-      "Our proactive approach helps employers reach experienced engineers who are not always visible on job boards, particularly for hard-to-fill service and maintenance roles.",
-      "Permanent recruitment for refrigeration and HVAC engineers, with proactive headhunting for hard-to-fill service and maintenance roles.",
+      "Refrigeration recruitment covers commercial refrigeration, chillers and cold rooms. Tell James whether the work is planned service or installation, which sites are included, and whether call-out is part of the rota. F-gas qualifications matter only when the equipment contains those gases.",
+      "Air conditioning recruitment is a separate brief. The current example is the Cambridge air conditioning service engineer advert, at £40,000 to £50,000, while that vacancy is open. It is one service role, not a national refrigeration rate.",
+      "We recruit refrigeration, air conditioning and HVAC engineers for service companies, facilities management businesses and specialist contractors. Other building services are not part of this offer.",
+    ],
+    employerPaths: [
+      { label: "Cambridge air conditioning service advert", href: "/jobs/air-conditioning-service-engineer-cambridge" },
+      { label: "Refrigeration salary guide", href: "/insights/refrigeration-engineer-salary-guide-2026" },
+      { label: "What makes the brief hard to fill", href: "/insights/why-refrigeration-engineers-are-in-short-supply" },
+      { label: "Discuss a refrigeration vacancy with James", href: "/contact" },
     ],
     whyChoose: sharedWhyChoose,
     roles: [
@@ -336,10 +376,15 @@ export const recruitmentPages: SeoPageContent[] = [
     heroDescription:
       "Specialist recruitment for gate engineers, automatic door engineers, industrial door engineers and roller shutter engineers for installation, service and maintenance roles UK-wide.",
     overview: [
-      "Automatic gates and barriers, industrial doors and shutters, and powered pedestrian doors are three different hiring briefs. Tell James the site type, whether the role is installation or service, the level of responsibility and the driving patch. A pedestrian-door pay figure is not the pay for gate, barrier or shutter work.",
+      "Automatic gates and barriers, industrial doors and shutters, and powered pedestrian doors are three different hiring briefs. Tell James the site type, whether the role is installation or service, the level of responsibility and the driving patch. The salary guide, checked against the Skills England pedestrian-door occupation on 26 November 2026, keeps that pay figure with pedestrian doors.",
       "We recruit gate engineers, automatic door engineers, industrial door engineers and roller shutter engineers for door companies, building services providers and maintenance contractors.",
       "Like lift engineering, these roles require specific product knowledge and safety awareness that generic recruiters overlook. We source candidates with relevant hands-on experience through proactive headhunting.",
       "We provide permanent gate and door engineer recruitment with proactive sourcing and headhunting for installation and service roles.",
+    ],
+    employerPaths: [
+      { label: "Gate engineer salary guide", href: "/insights/gate-engineer-salary-guide-2026" },
+      { label: "Milton Keynes gate installation advert", href: "/jobs/automated-gate-installation-engineer-milton-keynes" },
+      { label: "Discuss a gate or door vacancy with James", href: "/contact" },
     ],
     whyChoose: sharedWhyChoose,
     roles: [

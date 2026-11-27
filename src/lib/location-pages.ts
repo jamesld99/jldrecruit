@@ -410,7 +410,7 @@ const pageFocus: Record<string, string> = {
   "fire-security-recruitment-yorkshire":
     "Yorkshire is the page for fire and security engineers based in Yorkshire, including a town such as Castleford when the advert says so. Lancashire is not added to this page unless the vacancy covers it.",
   "fire-security-recruitment-cheshire":
-    "Cheshire is the page for a fire and security brief whose advert names Cheshire or a Cheshire workplace. The Hale security advert names Hale. Hale is often described with the Cheshire postal area, while Hale Ward is in Trafford, so this page does not rename that workplace as Manchester. A North West commissioning role is wider than one town.",
+    "Cheshire is the page for a fire and security brief whose advert names Cheshire or a Cheshire workplace. The Hale security advert names Hale. Hale is often described with the Cheshire postal area, while Hale Ward is in Trafford. A North West commissioning role is wider than one town.",
   "fire-security-recruitment-dorset":
     "Dorset is the page for fire and security employers whose work is based in Dorset. Devon is the neighbouring county and is briefed on the Devon page, not here.",
   "fire-security-recruitment-barnstaple":
@@ -426,7 +426,7 @@ const pageFocus: Record<string, string> = {
   "refrigeration-recruitment-south-west":
     "The South West page is for a refrigeration or HVAC brief that is wider than one city. A vacancy based in Bristol can also appear on the Bristol page. Here it keeps Bristol as its workplace rather than being renamed as a regional job.",
   "gate-engineer-recruitment-london":
-    "London is the page for gate, barrier, automatic door and industrial door installation, breakdown and planned service based in London. A pedestrian-door salary figure is not the pay for this work.",
+    "London is the page for gate, barrier, automatic door and industrial door installation, breakdown and planned service based in London. The salary guide keeps pedestrian-door pay with that occupation.",
   "gate-engineer-recruitment-midlands":
     "The Midlands page is for gate, barrier and industrial door employers across the region. A vacancy based in one town, such as Milton Keynes or Castleford, keeps that town on the vacancy and is not relabelled as the whole Midlands.",
   "gate-engineer-recruitment-colchester":
@@ -469,12 +469,7 @@ for (const page of locationPages) {
   const placeName = page.location === "South West" ? "the South West" : page.location;
   page.heroDescription = page.heroDescription.replaceAll(`in ${page.location}`, `in ${placeName}`);
   page.metaDescription = page.metaDescription.replaceAll(`in ${page.location}`, `in ${placeName}`);
-  page.overview = [
-    prompt,
-    focus,
-    `A vacancy based in ${placeName} is listed in this area. A vacancy that names several towns, or a wider patch, is listed as regional coverage. A vacancy based in another town is listed as nearby. The advert keeps its own workplace.`,
-    locationCoverageNote(page.location),
-  ];
+  page.overview = [prompt, focus, locationCoverageNote(page.location)];
   const extras = [
     { label: `Discuss a ${page.role.toLowerCase()} vacancy with James`, href: "/contact" },
     guideForRole[page.role],
