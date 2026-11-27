@@ -152,7 +152,7 @@ export default function UkCoveragePage() {
             <article id="northern-ireland" className="rounded-2xl border border-brand-100 bg-white p-6">
               <h2 className="text-xl font-bold text-navy-900">Northern Ireland</h2>
               <p className="mt-3 text-sm leading-relaxed text-navy-700">
-                Belfast and the rest of Northern Ireland use the national page for the trade. Name the depot or site, the patch and the travel. There is no Belfast office and no separate city page.
+                Belfast and the rest of Northern Ireland use the national page for the trade. Name the depot or site, the patch and the travel. There is no Belfast office.
               </p>
               <p className="mt-4 flex flex-col gap-2">
                 <Link href="/sectors" className="font-semibold text-brand-700 hover:text-brand-500">

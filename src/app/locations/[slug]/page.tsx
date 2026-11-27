@@ -81,6 +81,7 @@ export default async function LocationPage({ params }: Props) {
     currentVacancies: based.slice(0, 6).map(vacancyLink),
     regionalVacancies: regional.slice(0, 6).map(vacancyLink),
     nearbyVacancies: nearby.slice(0, 6).map(vacancyLink),
+    nearbyHeading: `Other vacancies in ${page.region}`,
   };
 
   return <SeoLandingPage content={content} />;

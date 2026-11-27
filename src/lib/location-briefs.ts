@@ -67,7 +67,7 @@ export const locationEmployerPrompts: Record<string, string> = {
   "refrigeration-recruitment-london":
     "For London facilities, say whether the job centres on retail refrigeration, chillers or air-conditioning servicing, and give the travel and call-out arrangements. F-gas applies only where the work involves those gases.",
   "refrigeration-recruitment-birmingham":
-    "What equipment is used at the workplace, is the work planned service or installation, and which West Midlands sites are covered?",
+    "Tell us the equipment, whether the work is planned service or installation, and which West Midlands sites are covered.",
   "refrigeration-recruitment-bristol":
     "For a Bristol cold store, food retail or air-conditioning brief, describe the main plant, whether weekend response is expected, and the actual sites. A wider South West brief uses the South West page.",
   "refrigeration-recruitment-south-west":

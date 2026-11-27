@@ -57,7 +57,7 @@ export const recruitmentPages: SeoPageContent[] = [
       "UK automotive recruitment for garages, dealerships and fleet workshops. Light vehicle and MOT hiring, and HGV workshop hiring, each have their own page.",
     overview: [
       "This is the broader page for permanent automotive recruitment. It is for garages, dealerships and fleet workshops, not for manufacturing, OEM engineering or car sales.",
-      "Choose the workshop before you send the brief. Light vehicle, diagnostics and MOT testing stay on the vehicle technician page. A heavy commercial workshop stays on the HGV page. Both links are the next step, and the two searches keep their own URLs.",
+      "Choose the workshop before you send the brief. Use the vehicle technician page for light vehicles, diagnostics and MOT testing. Use the HGV page for a heavy commercial workshop.",
       "Discuss a vacancy with James and tell him the workplace, the vehicles and whether the hire is a one-off or a repeated workshop need. Permanent recruitment is the service. Temporary cover is not.",
       "We recruit permanently for garages, dealerships, fleet operators and motor groups across England, Scotland, Wales and Northern Ireland.",
     ],
@@ -175,7 +175,7 @@ export const recruitmentPages: SeoPageContent[] = [
       "Our proactive sourcing approach reaches candidates who may not be actively searching — including employed technicians open to the right opportunity.",
       "We support permanent HGV recruitment UK-wide for workshops, fleet operators and transport businesses.",
       "Separate a depot workshop, a fleet workshop and mobile coverage, and say whether the role needs trailer work, diagnostics or a particular shift. This page is permanent HGV technician recruitment. It is not HGV driver recruitment, emergency recovery or temporary cover. Light vehicle and MOT hiring stays on the vehicle technician page.",
-      "To brief the vacancy, use the contact form and name the depot town, the service patch and the travel. Employers in Wales and Northern Ireland start here and on the UK coverage guide, because those nations do not have a separate city page. Scotland can start from the Glasgow page. That page does not add a Glasgow office.",
+      "To brief the vacancy, use the contact form and name the depot town, the service patch and the travel. Employers in Wales and Northern Ireland can start here and then use the matching section on UK coverage. For Scotland, start from the Glasgow page. There is no Glasgow office.",
     ],
     employerPaths: [
       { label: "Discuss an HGV vacancy with James", href: "/contact" },
@@ -376,7 +376,7 @@ export const recruitmentPages: SeoPageContent[] = [
     heroDescription:
       "Specialist recruitment for gate engineers, automatic door engineers, industrial door engineers and roller shutter engineers for installation, service and maintenance roles UK-wide.",
     overview: [
-      "Automatic gates and barriers, industrial doors and shutters, and powered pedestrian doors are three different hiring briefs. Tell James the site type, whether the role is installation or service, the level of responsibility and the driving patch. The salary guide, checked against the Skills England pedestrian-door occupation on 26 November 2026, keeps that pay figure with pedestrian doors.",
+      "Automatic gates and barriers, industrial doors and shutters, and powered pedestrian doors are three different hiring briefs. Tell James the site type, whether the role is installation or service, the level of responsibility and the driving patch. The salary guide, checked against the Skills England pedestrian-door occupation on 26 November 2026, uses that figure for pedestrian doors only.",
       "We recruit gate engineers, automatic door engineers, industrial door engineers and roller shutter engineers for door companies, building services providers and maintenance contractors.",
       "Like lift engineering, these roles require specific product knowledge and safety awareness that generic recruiters overlook. We source candidates with relevant hands-on experience through proactive headhunting.",
       "We provide permanent gate and door engineer recruitment with proactive sourcing and headhunting for installation and service roles.",

@@ -28,6 +28,7 @@ export type SeoLandingContent = {
   currentVacancies?: { title: string; href: string; meta: string }[];
   regionalVacancies?: { title: string; href: string; meta: string }[];
   nearbyVacancies?: { title: string; href: string; meta: string }[];
+  nearbyHeading?: string;
 };
 
 export function createSeoMetadata(content: SeoLandingContent) {
@@ -190,9 +191,9 @@ export function SeoLandingPage({ content }: { content: SeoLandingContent }) {
       {content.nearbyVacancies && content.nearbyVacancies.length > 0 ? (
         <section className="pb-4">
           <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-            <h2 className="text-lg font-bold text-navy-900">Vacancies nearby, based in another town</h2>
+            <h2 className="text-lg font-bold text-navy-900">{content.nearbyHeading ?? "Other vacancies in this region"}</h2>
             <p className="mt-2 max-w-3xl text-sm leading-relaxed text-navy-700">
-              These roles are open in the wider area. The workplace is the town named on the vacancy, not necessarily the place in this page title.
+              These roles are elsewhere in the same area. The workplace is the town named on the vacancy.
             </p>
             <ul className="mt-4 space-y-3">
               {content.nearbyVacancies.map((vacancy) => (
