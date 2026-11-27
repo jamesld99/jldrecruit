@@ -354,9 +354,11 @@ function jobPlaces(job: JobListing) {
   };
 
   if (lower === "liverpool, manchester and stoke-on-trent region") {
-    return ["Liverpool", "Manchester", "Stoke-on-Trent"].map((town) =>
-      postalPlace({ addressLocality: town, addressRegion: label })
-    );
+    return [
+      { addressLocality: "Liverpool", addressRegion: "Merseyside" },
+      { addressLocality: "Manchester", addressRegion: "Greater Manchester" },
+      { addressLocality: "Stoke-on-Trent", addressRegion: "Staffordshire" },
+    ].map((address) => postalPlace(address));
   }
 
   if (
@@ -367,7 +369,7 @@ function jobPlaces(job: JobListing) {
     return postalPlace({ addressRegion: label });
   }
 
-  const surrounding = /^(.*) and surrounding area$/i.exec(label);
+  const surrounding = /^(.*) and surrounding areas?$/i.exec(label);
   const area = /^(.*) area$/i.exec(label);
   return withRegion({
     addressLocality: (surrounding?.[1] || area?.[1] || label).trim(),

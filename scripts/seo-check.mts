@@ -85,21 +85,41 @@ for (const job of jobs) {
   const places = (Array.isArray(schema.jobLocation) ? schema.jobLocation : [schema.jobLocation]) as {
     address?: { addressLocality?: string; addressRegion?: string; streetAddress?: string; postalCode?: string };
   }[];
-  const statedRegion =
-    job.location === "Liverpool, Manchester and Stoke-on-Trent region" ||
+  const coverageLabel =
     job.location === "Midlands and M6 corridor" ||
     job.location === "North Wales and North West England" ||
     job.location === "North West England"
       ? job.location
-      : job.region;
+      : "";
+  const workplaceRegions: Record<string, string> =
+    job.location === "Liverpool, Manchester and Stoke-on-Trent region"
+      ? {
+          Liverpool: "Merseyside",
+          Manchester: "Greater Manchester",
+          "Stoke-on-Trent": "Staffordshire",
+        }
+      : {};
   for (const place of places) {
     if (place.address?.streetAddress || place.address?.postalCode) {
       throw new Error(`${job.slug} schema publishes a street or postcode`);
     }
-    if (statedRegion && place.address?.addressRegion !== statedRegion) {
+    if (coverageLabel) {
+      if (place.address?.addressLocality || place.address?.addressRegion !== coverageLabel) {
+        throw new Error(`${job.slug} coverage was narrowed to a town or county`);
+      }
+      continue;
+    }
+    if (Object.keys(workplaceRegions).length > 0) {
+      const locality = place.address?.addressLocality ?? "";
+      if (workplaceRegions[locality] !== place.address?.addressRegion) {
+        throw new Error(`${job.slug} does not keep ${locality || "a workplace"} in its own county`);
+      }
+      continue;
+    }
+    if (job.region && place.address?.addressRegion !== job.region) {
       throw new Error(`${job.slug} does not use the region named on the advert`);
     }
-    if (!statedRegion && place.address?.addressRegion) {
+    if (!job.region && place.address?.addressRegion) {
       throw new Error(`${job.slug} has a region the advert does not name`);
     }
   }
@@ -107,6 +127,27 @@ for (const job of jobs) {
     const towns = places.map((place) => place.address?.addressLocality).sort().join(", ");
     if (towns !== "Liverpool, Manchester, Stoke-on-Trent") {
       throw new Error("The three-town lift advert lost a named workplace");
+    }
+  }
+  if (
+    job.slug === "fire-security-engineer-manchester" &&
+    (places[0]?.address?.addressLocality !== "Manchester" || places[0]?.address?.addressRegion !== "Greater Manchester")
+  ) {
+    throw new Error("The Manchester advert must keep the city and Greater Manchester");
+  }
+  if (schema.baseSalary) {
+    const salary = schema.baseSalary as {
+      "@type"?: string;
+      currency?: string;
+      value?: { "@type"?: string; unitText?: string };
+    };
+    if (
+      salary["@type"] !== "MonetaryAmount" ||
+      salary.currency !== "GBP" ||
+      salary.value?.["@type"] !== "QuantitativeValue" ||
+      !["HOUR", "DAY", "WEEK", "MONTH", "YEAR"].includes(salary.value.unitText ?? "")
+    ) {
+      throw new Error(`${job.slug} salary is not in Google's supported format`);
     }
   }
   if (job.slug === "hgv-technician-preston" && schema.baseSalary) {
@@ -156,6 +197,14 @@ for (const article of publishedInsights) {
 
 if (suggestedClosingOn("2026-11-12") !== "2027-03-12") {
   throw new Error("A 120-day closing suggestion is wrong");
+}
+if (
+  getVacancies().some(
+    (vacancy) =>
+      vacancy.publishedOn === "2026-11-12" && vacancy.closingOn === suggestedClosingOn("2026-11-12")
+  )
+) {
+  throw new Error("A published November vacancy was given the automatic 120-day closing date");
 }
 const futureVacancy = createFutureVacancy({
   id: "jld-test-only",
