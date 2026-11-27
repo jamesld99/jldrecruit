@@ -1,8 +1,10 @@
 name: Search notifications
 
-# This schedule is not active until this file is pushed and the protected
-# discovery-state branch already exists. Both senders stay off unless their
-# repository variables are exactly "on" and the matching secret is present.
+# Disabled unless DISCOVERY_EXECUTION is exactly "on".
+# State stays on the discovery-state branch of this repository. This file does
+# not create that branch, a repository, a token, or a paid resource.
+# Both providers stay off unless their own variables are exactly "on".
+# Secrets are passed only as environment values. They are not used in if.
 on:
   schedule:
     - cron: "17 2,8,14,20 * * *"
@@ -14,31 +16,32 @@ concurrency:
 
 jobs:
   notify:
-    # Off unless a repository variable is exactly "on". A skipped job does not
-    # fetch state, call a provider, or start a runner.
     if: vars.DISCOVERY_EXECUTION == 'on'
     permissions:
-      contents: read
+      contents: write
     runs-on: ubuntu-latest
     timeout-minutes: 3
     steps:
+      - name: Record the job deadline
+        run: echo "DISCOVERY_DEADLINE_MS=$(( $(date +%s) * 1000 + 150000 ))" >> "$GITHUB_ENV"
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 24
           cache: npm
       - run: npm ci
-      - name: Require the established state branch
+      - name: Fetch the notification state
         run: |
-          git fetch origin discovery-state
-          git rev-parse --verify origin/discovery-state
-          git update-ref refs/heads/discovery-state origin/discovery-state
+          git fetch origin discovery-state || true
+          if git rev-parse --verify --quiet refs/remotes/origin/discovery-state >/dev/null; then
+            git update-ref refs/heads/discovery-state refs/remotes/origin/discovery-state
+          fi
       - name: Reconcile against the fetched state
-        run: |
-          node --experimental-strip-types --import ./scripts/alias-register.mjs ./scripts/discovery-run.mts
-          git push --force-with-lease=refs/heads/discovery-state:refs/remotes/origin/discovery-state origin refs/heads/discovery-state:refs/heads/discovery-state
+        run: node --experimental-strip-types --import ./scripts/alias-register.mjs ./scripts/discovery-run.mts
         env:
           DISCOVERY_STATE_REPO: ${{ github.workspace }}
+          DISCOVERY_STATE_REMOTE: origin
+          DISCOVERY_EXPECTED_RELEASE: ${{ github.sha }}
           DISCOVERY_INDEXNOW: ${{ vars.DISCOVERY_INDEXNOW }}
           DISCOVERY_GOOGLE: ${{ vars.DISCOVERY_GOOGLE }}
           INDEXNOW_KEY: ${{ secrets.INDEXNOW_KEY }}

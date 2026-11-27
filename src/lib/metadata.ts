@@ -63,5 +63,8 @@ export function createMetadata({
       index: !noIndex,
       follow: true,
     },
+    other: {
+      "jld-release": process.env.VERCEL_GIT_COMMIT_SHA || "local",
+    },
   };
 }

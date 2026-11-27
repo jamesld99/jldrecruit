@@ -7,7 +7,7 @@ export type DiscoveryReceipt = {
   type: string;
   version: string;
   status: number;
-  outcome: "accepted" | "ownership-pending" | "retry";
+  outcome: "accepted" | "ownership-pending" | "retry" | "rejected" | "ambiguous";
   nextAttemptAt?: string;
   receivedAt: string;
 };
@@ -23,6 +23,8 @@ export type VacancySnapshot = {
 export type PageSnapshot = {
   path: string;
   hash: string;
+  generation?: number;
+  pendingRemoval?: boolean;
 };
 
 export type DiscoveryLedger = {
@@ -30,6 +32,8 @@ export type DiscoveryLedger = {
   receipts: DiscoveryReceipt[];
   vacancies: VacancySnapshot[];
   pages: PageSnapshot[];
+  /** The last URL selected for a live check, so a later run starts after it. */
+  cursor?: string;
 };
 
 export function emptyLedger(): DiscoveryLedger {
@@ -80,6 +84,7 @@ export async function readLedger(filePath: string): Promise<DiscoveryLedger> {
         ? parsed.vacancies.map((vacancy) => ({ ...vacancy, generation: vacancy.generation ?? 0 }))
         : [],
       pages: Array.isArray(parsed.pages) ? parsed.pages : [],
+      ...(typeof parsed.cursor === "string" ? { cursor: parsed.cursor } : {}),
     };
   } catch (error) {
     if (error && typeof error === "object" && "code" in error && error.code === "ENOENT") {

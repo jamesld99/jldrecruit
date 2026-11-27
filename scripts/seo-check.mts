@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { getJobs } from "../src/lib/jobs.ts";
 import { getPublishedInsightArticles } from "../src/lib/insights.ts";
 import { closingDateHasPassed, createFutureVacancy, getVacancies, getVacancyBySlug, LOCAL_EXPIRY_FIXTURE_SLUG, londonDateString, londonValidThrough } from "../src/lib/vacancies.ts";
@@ -6,7 +6,7 @@ import { parseSalaryRange, getJobPostingSchema, outwardPostcode } from "../src/l
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { clearDiscoveryMemory, createGoogleIndexingTransport, createIndexNowTransport, deliverDiscovery, discoveryRecordForExpiry, dispatchDiscovery, googleAccessTokenFromServiceAccount, googleIndexingEnabled, indexNowBody, indexNowEnabled, parseLiveDocument, planDiscovery, reconcileReceipts, recordsFromVacancies, rollbackReceipts, runDiscoveryCycle, shouldRetryDiscoveryStatus, vacancyDiscoveryVersion } from "../src/lib/discovery.ts";
+import { clearDiscoveryMemory, createGoogleIndexingTransport, createIndexNowTransport, deliverDiscovery, discoveryRecordForExpiry, dispatchDiscovery, googleAccessTokenFromServiceAccount, googleIndexingEnabled, indexingOperation, indexNowBody, indexNowEnabled, parseLiveDocument, planDiscovery, reconcileReceipts, recordsFromVacancies, rollbackReceipts, runDiscoveryCycle, shouldRetryDiscoveryStatus, vacancyDiscoveryVersion } from "../src/lib/discovery.ts";
 import { emptyLedger, readLedger } from "../src/lib/discovery-ledger.ts";
 import { compareAndSwapDiscoveryState, establishDiscoveryState, readDiscoveryState } from "../src/lib/discovery-git.ts";
 import { closingOnForEarlyClose, closingOnForReopenedVacancy, reviewDueOn, suggestedClosingOn } from "../src/lib/vacancy-lifecycle.ts";
@@ -746,7 +746,7 @@ try {
     ledgerPath: secondPath,
     allowSend: true,
     live: {
-      "/jobs/synthetic-discovery-role-two": { status: 404, noindex: false, hasJobPosting: false, canonicalOk: false, robotsBlocked: false },
+      "/jobs/synthetic-discovery-role-two": { status: 404, noindex: false, hasJobPosting: false, canonicalOk: false, robotsBlocked: false, releaseOk: true },
     },
     indexNow: async () => ({ status: 200 }),
     google: async () => ({ status: 200 }),
@@ -755,6 +755,12 @@ try {
   });
   if (!removedVacancy.results.some((result) => result.url.endsWith("/jobs/synthetic-discovery-role-two"))) {
     throw new Error("A removed vacancy was missed");
+  }
+  if (indexingOperation(
+    { path: "/jobs/synthetic-discovery-role-two", kind: "job", action: "deleted", version: "removed" },
+    { status: 404, noindex: false, hasJobPosting: false, canonicalOk: false, robotsBlocked: false, releaseOk: false }
+  )) {
+    throw new Error("A vacancy 404 without the release marker was treated as removed");
   }
   const pageLedger = join(ledgerDirectory, "pages.json");
   await runDiscoveryCycle({
@@ -1075,5 +1081,15 @@ for (const name of Object.keys(process.env)) {
 }
 
 assertPublishedMetadata();
+
+const indexNowKeyFiles = readdirSync("public").filter((name) => /^[A-Za-z0-9-]{8,128}\.txt$/.test(name));
+if (indexNowKeyFiles.length !== 1) throw new Error("IndexNow needs exactly one public ownership key");
+const indexNowKeyName = indexNowKeyFiles[0].replace(/\.txt$/, "");
+if (readFileSync(`public/${indexNowKeyFiles[0]}`, "utf8").trim() !== indexNowKeyName) {
+  throw new Error("The IndexNow key file does not contain its own key");
+}
+if (indexNowEnabled() || googleIndexingEnabled()) {
+  throw new Error("A notification provider is enabled in this check");
+}
 
 console.log(`SEO checks passed: ${jobs.length} jobs, ${publishedInsights.length} published insights.`);

@@ -1,11 +1,15 @@
+import { randomUUID } from "node:crypto";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { randomUUID } from "node:crypto";
 import { getVacancies, londonDateString } from "../src/lib/vacancies.ts";
 import { writeLedger } from "../src/lib/discovery-ledger.ts";
+import { acknowledgementFromJson } from "../src/lib/discovery.ts";
+import { discoveryPageRecords } from "../src/lib/discovery-pages.ts";
 import {
   compareAndSwapDiscoveryState,
+  confirmRemoteLease,
+  pushDiscoveryState,
   readDiscoveryState,
 } from "../src/lib/discovery-git.ts";
 import {
@@ -18,10 +22,25 @@ import {
   runDiscoveryCycle,
 } from "../src/lib/discovery.ts";
 
-const repo = process.env.DISCOVERY_STATE_REPO;
+const startedAt = Date.now();
+const repo = process.env.DISCOVERY_STATE_REPO?.trim();
 if (!repo) {
-  console.log("Discovery state repository is not set. Nothing was sent.");
+  console.log("Discovery state repository is not configured. Nothing was sent.");
   process.exit(0);
+}
+
+const expectedRelease = process.env.DISCOVERY_EXPECTED_RELEASE?.trim() ?? "";
+if (!/^[0-9a-f]{40}$/.test(expectedRelease)) {
+  console.log("The serving release was not named. Nothing was sent.");
+  process.exit(1);
+}
+
+if (process.env.DISCOVERY_PUBLISH !== "local") {
+  const home = await fetchCanonicalLive("/");
+  if (home.status !== 200 || home.releaseOk !== true || home.canonicalOk !== true) {
+    console.log("The serving release did not match this run. Nothing was sent.");
+    process.exit(1);
+  }
 }
 
 const current = readDiscoveryState(repo);
@@ -36,48 +55,130 @@ if (current.state.claim && current.state.claim.until > now.toISOString()) {
   process.exit(1);
 }
 
-const claim = { id: randomUUID(), until: new Date(now.getTime() + 120_000).toISOString() };
-const claimed = compareAndSwapDiscoveryState(repo, current.sha, { ledger: current.state.ledger, claim });
+let googleToken: string | undefined;
+let googleUnavailable = false;
+if (googleIndexingEnabled()) {
+  try {
+    if (process.env.GOOGLE_INDEXING_SERVICE_ACCOUNT?.trim()) {
+      googleToken = await googleAccessTokenFromServiceAccount(process.env.GOOGLE_INDEXING_SERVICE_ACCOUNT);
+    } else if (process.env.GOOGLE_INDEXING_ACCESS_TOKEN?.trim()) {
+      googleToken = process.env.GOOGLE_INDEXING_ACCESS_TOKEN.trim();
+    } else {
+      googleUnavailable = true;
+    }
+  } catch {
+    googleUnavailable = true;
+  }
+}
+
+const leaseMs = 90_000;
+const deadline = Number(process.env.DISCOVERY_DEADLINE_MS);
+const remainingMs = Number.isFinite(deadline) ? deadline - Date.now() : 150_000 - (Date.now() - startedAt);
+if (remainingMs < leaseMs) {
+  console.log("Not enough of the job remains after setup to claim the state. Nothing was sent.");
+  process.exit(0);
+}
+
+const acknowledgement = process.env.DISCOVERY_ACKNOWLEDGE?.trim();
+let acknowledged = current.state.ledger;
+if (acknowledgement) {
+  try {
+    acknowledged = acknowledgementFromJson(current.state.ledger, acknowledgement);
+  } catch {
+    console.log("The provider acknowledgement could not be read. Nothing was sent.");
+    process.exit(1);
+  }
+}
+
+const claim = { id: randomUUID(), until: new Date(now.getTime() + leaseMs).toISOString() };
+const claimed = compareAndSwapDiscoveryState(repo, current.sha, { ledger: acknowledged, claim });
 if (!claimed.ok) {
   console.log("Another discovery run updated the state first. Nothing was sent.");
   process.exit(1);
 }
+let stateSha = claimed.sha;
 
+function publishSharedState(expectedSha: string) {
+  if (process.env.DISCOVERY_PUBLISH === "local") return "local" as const;
+  return pushDiscoveryState(repo!, expectedSha) ? "shared" as const : "failed" as const;
+}
+
+if (publishSharedState(current.sha) === "failed") {
+  console.log("The shared state did not accept the claim. Nothing was sent.");
+  process.exit(1);
+}
+
+const pages = discoveryPageRecords();
 const directory = await mkdtemp(join(tmpdir(), "jld-discovery-"));
 const ledgerPath = join(directory, "ledger.json");
-await writeLedger(ledgerPath, current.state.ledger);
+await writeLedger(ledgerPath, acknowledged);
 
 const indexNowKey = process.env.INDEXNOW_KEY;
-const googleToken = googleIndexingEnabled()
-  ? process.env.GOOGLE_INDEXING_SERVICE_ACCOUNT
-    ? await googleAccessTokenFromServiceAccount(process.env.GOOGLE_INDEXING_SERVICE_ACCOUNT)
-    : process.env.GOOGLE_INDEXING_ACCESS_TOKEN
-  : undefined;
 const allowSend = indexNowEnabled() || googleIndexingEnabled();
 
 try {
   const cycle = await runDiscoveryCycle({
     vacancies: getVacancies(),
     today: londonDateString(),
-    ledger: current.state.ledger,
+    ledger: acknowledged,
     ledgerPath,
     allowSend,
     fetchLive: fetchCanonicalLive,
     indexNow: indexNowEnabled() && indexNowKey ? createIndexNowTransport() : undefined,
     google: googleIndexingEnabled() && googleToken ? createGoogleIndexingTransport(googleToken) : undefined,
+    providers: { indexNow: indexNowEnabled(), google: googleIndexingEnabled() },
     indexNowKey,
     now: now.toISOString(),
+    pages,
+    stillOwner: async () => confirmRemoteLease(repo, stateSha, claim.id, 25_000),
+    persistBeforeSend: async (ledger) => {
+      const saved = compareAndSwapDiscoveryState(repo, stateSha, { ledger, claim });
+      if (!saved.ok) return false;
+      const previous = stateSha;
+      stateSha = saved.sha;
+      return publishSharedState(previous) !== "failed";
+    },
   });
-  const saved = compareAndSwapDiscoveryState(repo, claimed.sha, { ledger: cycle.ledger, claim: null });
+  if (cycle.held) {
+    const last = cycle.results.at(-1);
+    if (last && cycle.receiptPending) {
+      console.log(JSON.stringify({
+        attempted: cycle.results,
+        receiptPersisted: false,
+        ownershipPending: cycle.ownershipPending ?? [],
+      }));
+      console.log(`A ${last.provider} call for ${last.url} returned ${last.status}, but the receipt was not persisted. The earlier reservation stays ambiguous and must not be repeated. This is not exactly-once delivery.`);
+    } else if (cycle.unsent) {
+      const accepted = cycle.results.filter((result) => result.status >= 200 && result.status < 300 && result.status !== 202);
+      console.log(`The reservation for ${cycle.unsent.provider} ${cycle.unsent.url} was not stored, so that notification was not sent. ${accepted.length} earlier accepted notification${accepted.length === 1 ? "" : "s"} remain accepted. This is not exactly-once delivery.`);
+    } else if (cycle.reservedUnsent) {
+      const accepted = cycle.results.filter((result) => result.status >= 200 && result.status < 300 && result.status !== 202);
+      console.log(`The reservation for ${cycle.reservedUnsent.provider} ${cycle.reservedUnsent.url} was stored, but the notification was not sent because the lease no longer covered it. ${accepted.length} earlier accepted notification${accepted.length === 1 ? "" : "s"} remain accepted. This is not exactly-once delivery.`);
+    } else {
+      console.log("The lease was no longer valid before the next notification. Nothing was sent. This is not exactly-once delivery.");
+    }
+    process.exit(1);
+  }
+  const saved = compareAndSwapDiscoveryState(repo, stateSha, { ledger: cycle.ledger, claim: null });
+  const shared = saved.ok ? publishSharedState(stateSha) : "failed" as const;
   console.log(JSON.stringify({
     baselined: cycle.baselined,
     planned: cycle.plan.indexNow.urlList.length,
     attempted: cycle.attempted,
     sent: cycle.sent,
-    persisted: saved.ok,
+    localCommit: saved.ok,
+    persisted: shared === "shared",
+    shared,
+    googleUnavailable,
+    ownershipPending: cycle.ownershipPending ?? [],
+    pages: pages.length,
   }));
-  if (!saved.ok) {
-    console.log("The provider result could not be persisted. Recover from the claim before running again.");
+  if (!saved.ok || shared === "failed") {
+    console.log("The provider result could not be persisted. A provider may already have accepted a notification. Reconcile the claim before running again. This is not exactly-once delivery.");
+    process.exit(1);
+  }
+  if (cycle.results.some((result) => result.status === 401 || result.status === 403)) {
+    console.log("A provider refused authorisation. The refusal was stored and will not be repeated for that version.");
     process.exit(1);
   }
 } finally {

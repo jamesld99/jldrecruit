@@ -15,12 +15,17 @@ const inter = Inter({
   display: "swap",
 });
 
-export const metadata: Metadata = createMetadata({
-  title: siteConfig.name,
-  description: siteConfig.description,
-  path: "/",
-  keywords: seoKeywords,
-});
+export const metadata: Metadata = {
+  ...createMetadata({
+    title: siteConfig.name,
+    description: siteConfig.description,
+    path: "/",
+    keywords: seoKeywords,
+  }),
+  other: {
+    "jld-release": process.env.VERCEL_GIT_COMMIT_SHA || "local",
+  },
+};
 
 export default function RootLayout({
   children,
