@@ -49,7 +49,7 @@ The Vercel route `/api/jobs/revalidate` checks the live pages and revalidates th
 
 The public site uses the Google review link. `reviewsFetchEnabled()` stays false. A number in `GOOGLE_REVIEWS_DAILY_LIMIT` does not create a shared budget and does not call Places.
 
-The company information page names JLD Recruit Ltd, company number 17049874 and England and Wales. It does not publish a registered office until that address is confirmed on Companies House and approved for this page only. It is not a recruitment office, a map pin or LocalBusiness markup. The residential address is not published. Release approval still depends on that confirmation.
+The company information page names JLD Recruit Ltd, company number 17049874 and England and Wales. It publishes the current Companies House registered office in `registeredOfficeDisclosure`: Flat A, 615 Wolseley Road, Plymouth, United Kingdom, PL5 1JJ. Replace only that sentence when Companies House records a new office and James approves the wording. Do not copy the address into the footer, homepage, recruitment pages, metadata or LocalBusiness markup. It is not a recruitment office and clients and candidates are not invited to visit.
 
 Local mock delivery and fixtures need both `JLD_LOCAL_QA=authorised` and `JLD_QA_BIND=127.0.0.1`. Any `VERCEL*` or `NOW_*` variable refuses them. A public-looking host also refuses the local success path. The Contact forms are rendered at request time, and a mail success needs a nonempty provider acceptance id.
 

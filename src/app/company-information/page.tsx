@@ -4,9 +4,9 @@ import { siteConfig } from "@/lib/constants";
 import { createMetadata } from "@/lib/metadata";
 import { getBreadcrumbSchema, getWebPageSchema } from "@/lib/schema";
 
-/** Replace this sentence only after Companies House shows the new office and James approves the exact words. */
+/** Replace this sentence when Companies House records a new registered office and James approves the exact words. */
 const registeredOfficeDisclosure =
-  "The registered office will be published on this page when it matches the current Companies House record and James has approved the wording. It will appear here only. It will not be shown as a place to visit, on a map, or as a recruitment office.";
+  "Registered office: Flat A, 615 Wolseley Road, Plymouth, United Kingdom, PL5 1JJ. This is the address on the current Companies House record. It is not a recruitment office, and clients and candidates are not invited to visit.";
 
 export const metadata = createMetadata({
   title: "Company Information",
@@ -90,10 +90,7 @@ export default function CompanyInformationPage() {
             </figcaption>
           </figure>
           <h2>Registered office</h2>
-          <p>
-            {registeredOfficeDisclosure}
-          </p>
-          <p>The residential address is not published.</p>
+          <p>{registeredOfficeDisclosure}</p>
         </div>
       </section>
     </>

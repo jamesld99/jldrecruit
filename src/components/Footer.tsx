@@ -105,7 +105,7 @@ export function Footer() {
               </a>
               . All rights reserved.
             </p>
-            <div className="flex gap-4 text-sm">
+            <div className="flex flex-wrap justify-center gap-x-4 gap-y-2 text-sm sm:justify-start">
               <Link
                 href="/privacy-policy"
                 className="text-brand-300 transition-colors hover:text-white"

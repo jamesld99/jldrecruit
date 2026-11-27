@@ -935,8 +935,16 @@ if (londonValidThrough("2026-11-26") !== "2026-11-27T00:00:00+00:00") {
 if (londonValidThrough("2027-07-01") !== "2027-07-02T00:00:00+01:00") {
   throw new Error("The summer vacancy deadline did not use British Summer Time");
 }
-if (readFileSync(new URL("../src/app/company-information/page.tsx", import.meta.url), "utf8").includes("PL12 6TT")) {
-  throw new Error("The unapproved registered office was rendered");
+const companyInformation = readFileSync(new URL("../src/app/company-information/page.tsx", import.meta.url), "utf8");
+const officialRegisteredOffice = "Flat A, 615 Wolseley Road, Plymouth, United Kingdom, PL5 1JJ";
+if (!companyInformation.includes(officialRegisteredOffice) || companyInformation.includes("PL12 6TT")) {
+  throw new Error("The company page does not show the current Companies House registered office");
+}
+for (const file of ["src/components/Footer.tsx", "src/app/page.tsx", "src/lib/schema.ts", "src/lib/constants.ts", "src/lib/metadata.ts"]) {
+  const source = readFileSync(new URL(`../${file}`, import.meta.url), "utf8");
+  if (source.includes("Wolseley") || source.includes("PL5 1JJ") || source.includes("PL12 6TT")) {
+    throw new Error("The registered office was copied outside the company information page");
+  }
 }
 const phonePattern = new RegExp(`^(?:${phoneFieldPattern})$`, "v");
 if (!phonePattern.test("07123 456789") || phonePattern.test("123")) {
