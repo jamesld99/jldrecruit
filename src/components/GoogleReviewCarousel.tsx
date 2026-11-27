@@ -1,7 +1,11 @@
 "use client";
 
 import { useCallback, useEffect, useId, useRef, useState } from "react";
-import { preserveProviderOrder, type GoogleReview } from "@/lib/google-reviews";
+import type { GoogleReview } from "@/lib/google-reviews";
+
+function preserveProviderOrder<T>(reviews: T[]) {
+  return reviews;
+}
 
 function StarRating({ rating }: { rating: number }) {
   return (

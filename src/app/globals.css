@@ -162,27 +162,36 @@ body {
   box-shadow: 0 1px 2px rgb(16 42 67 / 0.08);
 }
 
+.enquiry-panel-employer {
+  display: block;
+}
+
 .enquiry-panel-candidate {
   display: none;
 }
 
-.enquiry-switch:has(#audience-candidate:checked) .enquiry-panel-employer,
-.enquiry-switch:has(#candidates:target) .enquiry-panel-employer {
+/* A direct #candidates visit shows that form only while neither radio is selected. */
+.enquiry-switch:not(:has(input[name="enquiry-audience"]:checked)):has(#candidates:target) .enquiry-panel-employer {
   display: none;
 }
 
-.enquiry-switch:has(#audience-candidate:checked) .enquiry-panel-candidate,
-.enquiry-switch:has(#candidates:target) .enquiry-panel-candidate {
+.enquiry-switch:not(:has(input[name="enquiry-audience"]:checked)):has(#candidates:target) .enquiry-panel-candidate {
   display: block;
 }
 
-.enquiry-switch:has(#candidates:target) label[for="audience-candidate"] {
-  background: #fff;
-  color: #005a9e;
+/* Once a radio is selected, that choice replaces a leftover fragment. */
+.enquiry-switch:has(#audience-employer:checked) .enquiry-panel-employer {
+  display: block;
 }
 
-.enquiry-switch:has(#candidates:target) label[for="audience-employer"] {
-  background: transparent;
-  color: #486581;
-  box-shadow: none;
+.enquiry-switch:has(#audience-employer:checked) .enquiry-panel-candidate {
+  display: none;
+}
+
+.enquiry-switch:has(#audience-candidate:checked) .enquiry-panel-employer {
+  display: none;
+}
+
+.enquiry-switch:has(#audience-candidate:checked) .enquiry-panel-candidate {
+  display: block;
 }

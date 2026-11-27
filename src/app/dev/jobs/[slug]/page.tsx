@@ -1,5 +1,6 @@
 import { notFound, redirect } from "next/navigation";
 import { localDevelopmentAuthorised } from "@/lib/enquiry";
+import { withFixtureRequest } from "@/lib/fixture-request";
 
 export const dynamic = "force-dynamic";
 
@@ -8,7 +9,9 @@ type Props = {
 };
 
 export default async function DevJobRedirectPage({ params }: Props) {
-  if (!localDevelopmentAuthorised()) notFound();
   const { slug } = await params;
-  redirect(`/jobs/preview/${slug}`);
+  return withFixtureRequest(async () => {
+    if (!localDevelopmentAuthorised()) notFound();
+    redirect(`/jobs/preview/${slug}`);
+  });
 }

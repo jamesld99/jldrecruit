@@ -3,6 +3,7 @@
 import { FormEvent, useId, useState } from "react";
 import Link from "next/link";
 import { CURRENT_LOCATION_ERROR, currentLocationIsValid, isRelevantExperience, RELEVANT_EXPERIENCE_OPTIONS } from "@/lib/candidate-questions";
+import { phoneFieldPattern } from "@/lib/form-patterns";
 import { siteConfig } from "@/lib/constants";
 import { MAX_CV_BYTES } from "@/lib/enquiry-limits";
 
@@ -170,7 +171,7 @@ export function JobApplicationForm({
             autoComplete="tel"
             inputMode="tel"
             maxLength={40}
-            pattern="[0-9+().\-\s]{8,40}"
+            pattern={phoneFieldPattern}
             title="Enter a valid phone number."
             placeholder="07123 456789"
             aria-describedby={`${cvId}-phone-hint`}

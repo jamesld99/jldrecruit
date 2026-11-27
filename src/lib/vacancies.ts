@@ -1,4 +1,4 @@
-import { localQaAuthorised } from "@/lib/enquiry";
+import { localFixtureSurfaceAllowed } from "@/lib/enquiry";
 import { addCalendarDays, closingOnForNewVacancy } from "./vacancy-lifecycle";
 
 export type VacancyStatus = "draft" | "open" | "paused" | "filled" | "closed";
@@ -191,7 +191,7 @@ export function utcDateString(date = new Date()) {
 }
 
 function localQaAllowsFixtures() {
-  return localQaAuthorised();
+  return localFixtureSurfaceAllowed();
 }
 
 /** Calendar date in the UK, including the BST and GMT changeovers. */

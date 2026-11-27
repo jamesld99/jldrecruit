@@ -2,6 +2,7 @@ import { Button } from "@/components/Button";
 import { CTASection } from "@/components/CTASection";
 import { JobCard } from "@/components/JobCard";
 import { SchemaScript } from "@/components/SchemaScript";
+import { withFixtureRequest } from "@/lib/fixture-request";
 import { getJobs } from "@/lib/jobs";
 import { createMetadata } from "@/lib/metadata";
 import { getBreadcrumbSchema, getJobListSchema, getWebPageSchema } from "@/lib/schema";
@@ -23,7 +24,7 @@ export const metadata = createMetadata({
 });
 
 export default async function JobsPage() {
-  const jobs = await getJobs();
+  const jobs = await withFixtureRequest(() => getJobs());
 
   return (
     <>

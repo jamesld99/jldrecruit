@@ -1,3 +1,5 @@
+import { AsyncLocalStorage } from "async_hooks";
+
 export function isCvUploadAvailable() {
   return Boolean(process.env.RESEND_API_KEY?.trim());
 }
@@ -35,6 +37,81 @@ export function localQaAuthorised() {
   return process.env.JLD_LOCAL_QA === "authorised" && declaredLoopbackBind() && !isHostedDeployment();
 }
 
+const listeningAddresses: string[] = [];
+let fixtureAuthorityOverride: boolean | null = null;
+const fixtureRequest = new AsyncLocalStorage<boolean>();
+
+/** Records the address Node is actually listening on. A declared flag is not this address. */
+export function recordListeningAddress(address: string) {
+  if (!listeningAddresses.includes(address)) listeningAddresses.push(address);
+}
+
+export function resetListeningAddresses() {
+  listeningAddresses.length = 0;
+}
+
+/** The check uses this to simulate a loopback or public request without opening a socket. */
+export function setFixtureAuthorityForTests(allowed: boolean | null) {
+  fixtureAuthorityOverride = allowed;
+}
+
+function refreshListeningAddresses() {
+  const handles = (
+    process as NodeJS.Process & {
+      _getActiveHandles?: () => Array<{ address?: () => unknown }>;
+    }
+  )._getActiveHandles?.();
+  if (!handles) return;
+  for (const handle of handles) {
+    if (typeof handle?.address !== "function") continue;
+    try {
+      const address = handle.address();
+      if (
+        address &&
+        typeof address === "object" &&
+        "address" in address &&
+        typeof address.address === "string"
+      ) {
+        recordListeningAddress(address.address);
+      }
+    } catch {
+      // A closing handle has no address.
+    }
+  }
+}
+
+/** True only when every recorded socket is loopback. A wildcard or an unknown socket refuses. */
+export function loopbackListenerConfirmed() {
+  refreshListeningAddresses();
+  return (
+    listeningAddresses.length > 0 &&
+    listeningAddresses.every((address) => address === "127.0.0.1" || address === "::1")
+  );
+}
+
+/** Binds this request only. A public host refuses fixtures and does not grant them. */
+export function bindFixtureRequest(allowed: boolean) {
+  fixtureRequest.enterWith(allowed);
+}
+
+function requestAllowsFixture() {
+  if (fixtureAuthorityOverride !== null) return fixtureAuthorityOverride;
+  return fixtureRequest.getStore() === true;
+}
+
+/** Keeps the request decision around the data read. The host is not a grant. */
+export function runWithFixtureRequest<T>(allowed: boolean, fn: () => T) {
+  return fixtureRequest.run(allowed, fn);
+}
+
+/**
+ * HTML and data fixtures need the QA switch, a loopback socket, and a loopback request.
+ * The request host cannot grant this on its own, and a public-looking host refuses it.
+ */
+export function localFixtureSurfaceAllowed() {
+  return localQaAuthorised() && loopbackListenerConfirmed() && requestAllowsFixture();
+}
+
 function loopbackHostname(value: string) {
   const trimmed = value.trim().toLowerCase();
   const host = trimmed.startsWith("[") ? trimmed.slice(1, trimmed.indexOf("]")) : trimmed.split(":")[0];
@@ -56,11 +133,11 @@ export function localRequestAuthority(request: Request) {
 
 /** Development tools need the local QA switch and a development process with no hosting variable. */
 export function localDevelopmentAuthorised() {
-  return process.env.NODE_ENV === "development" && localQaAuthorised();
+  return process.env.NODE_ENV === "development" && localFixtureSurfaceAllowed();
 }
 
 export function reviewFixtureEnabled() {
-  return process.env.REVIEWS_FIXTURE === "local" && localQaAuthorised();
+  return process.env.REVIEWS_FIXTURE === "local" && localFixtureSurfaceAllowed();
 }
 
 /**
@@ -73,7 +150,7 @@ export function reviewsFetchEnabled() {
 
 /** Local synthetic submissions only. Hosting, or a missing local QA switch, refuses the mock. */
 export function isEnquiryMockTransport() {
-  return process.env.ENQUIRY_TRANSPORT === "mock" && localQaAuthorised();
+  return process.env.ENQUIRY_TRANSPORT === "mock" && localQaAuthorised() && loopbackListenerConfirmed();
 }
 
 /** Shows the forms when a real provider key exists, or when a local mock is explicitly authorised. */

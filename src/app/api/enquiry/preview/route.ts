@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { localDevelopmentAuthorised } from "@/lib/enquiry";
+import { bindFixtureRequest, localDevelopmentAuthorised, localRequestAuthority } from "@/lib/enquiry";
 
 export const runtime = "nodejs";
 
@@ -8,6 +8,7 @@ function unavailable() {
 }
 
 export async function POST(request: Request) {
+  bindFixtureRequest(localRequestAuthority(request));
   if (!localDevelopmentAuthorised()) {
     return unavailable();
   }

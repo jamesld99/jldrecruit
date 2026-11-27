@@ -6,6 +6,7 @@ import { CTASection } from "@/components/CTASection";
 import { JobAdvert } from "@/components/JobAdvert";
 import { SchemaScript } from "@/components/SchemaScript";
 import { isEnquiryTestMode } from "@/lib/enquiry";
+import { withFixtureRequest } from "@/lib/fixture-request";
 import { getJobBySlug, jobAdvertIsComplete, type JobListing } from "@/lib/jobs";
 import { closingDateHasPassed } from "@/lib/vacancies";
 import { createMetadata } from "@/lib/metadata";
@@ -45,8 +46,9 @@ function unavailableCopy(status: JobListing["status"]) {
 export async function generateMetadata({ params }: Props) {
   await connection();
   const { slug } = await params;
-  const job = await getJobBySlug(slug);
+  const job = await withFixtureRequest(() => getJobBySlug(slug));
   if (!job) return {};
+  const closed = await withFixtureRequest(() => closingDateHasPassed(job.closingDate));
 
   return createMetadata({
     title: job.seoTitle,
@@ -55,7 +57,7 @@ export async function generateMetadata({ params }: Props) {
     noIndex:
       job.status !== "open" ||
       !jobAdvertIsComplete(job) ||
-      closingDateHasPassed(job.closingDate),
+      closed,
     keywords: [
       `${job.title} jobs ${job.location}`,
       `${job.sector} jobs ${job.region || job.location}`,
@@ -67,16 +69,14 @@ export async function generateMetadata({ params }: Props) {
 export default async function JobDetailPage({ params }: Props) {
   await connection();
   const { slug } = await params;
-  const job = await getJobBySlug(slug);
+  const job = await withFixtureRequest(() => getJobBySlug(slug));
 
   if (!job) notFound();
   if (job.status === "open" && !jobAdvertIsComplete(job)) notFound();
 
-  const isOpen =
-    job.status === "open" &&
-    jobAdvertIsComplete(job) &&
-    !closingDateHasPassed(job.closingDate);
-  const unavailable = unavailableCopy(closingDateHasPassed(job.closingDate) ? "closed" : job.status);
+  const closed = await withFixtureRequest(() => closingDateHasPassed(job.closingDate));
+  const isOpen = job.status === "open" && jobAdvertIsComplete(job) && !closed;
+  const unavailable = unavailableCopy(closed ? "closed" : job.status);
   const jobSchema = getJobPostingSchema(job);
   return (
     <>

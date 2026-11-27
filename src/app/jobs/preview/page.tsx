@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
 import { localDevelopmentAuthorised } from "@/lib/enquiry";
+import { withFixtureRequest } from "@/lib/fixture-request";
 import { JobCard } from "@/components/JobCard";
 import { SectionHeading } from "@/components/SectionHeading";
 import { assertDevelopmentPreview, getPreviewVacancies, toPreviewListing } from "@/lib/dev-job-preview";
@@ -14,7 +15,8 @@ export const metadata = createMetadata({
   noIndex: true,
 });
 
-export default function DevJobsPreviewPage() {
+export default async function DevJobsPreviewPage() {
+  return withFixtureRequest(async () => {
   if (!localDevelopmentAuthorised()) notFound();
   assertDevelopmentPreview();
 
@@ -59,4 +61,5 @@ export default function DevJobsPreviewPage() {
       </section>
     </>
   );
+  });
 }

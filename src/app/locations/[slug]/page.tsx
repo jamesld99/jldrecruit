@@ -5,6 +5,7 @@ import {
   createSeoMetadata,
   type SeoLandingContent,
 } from "@/components/SeoLandingPage";
+import { withFixtureRequest } from "@/lib/fixture-request";
 import { getJobs } from "@/lib/jobs";
 import { jobsForLocationPage, vacancyGroup } from "@/lib/location-jobs";
 import { getLocationPage, locationPages } from "@/lib/location-pages";
@@ -47,7 +48,7 @@ export default async function LocationPage({ params }: Props) {
 
   if (!page) notFound();
 
-  const matches = jobsForLocationPage(page, await getJobs());
+  const matches = jobsForLocationPage(page, await withFixtureRequest(() => getJobs()));
   const based = matches.filter((job) => vacancyGroup(page, job) === "workplace");
   const regional = matches.filter((job) => vacancyGroup(page, job) === "regional");
   const nearby = matches.filter((job) => vacancyGroup(page, job) === "nearby");

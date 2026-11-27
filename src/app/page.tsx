@@ -10,6 +10,7 @@ import { WhyChooseSection } from "@/components/WhyChooseSection";
 import { EnquiryForms } from "@/components/EnquiryForms";
 import { primarySectors, siteConfig } from "@/lib/constants";
 import { isEmployerDeliveryTest, isEnquiryFormAvailable, isLocalFormPreview } from "@/lib/enquiry";
+import { withFixtureRequest } from "@/lib/fixture-request";
 import { getGoogleReviewsDisplay } from "@/lib/google-reviews";
 import { getJobs } from "@/lib/jobs";
 import { createMetadata } from "@/lib/metadata";
@@ -25,10 +26,9 @@ export const metadata = createMetadata({
 });
 
 export default async function HomePage() {
-  const [jobs, googleReviewsDisplay] = await Promise.all([
-    getJobs(),
-    getGoogleReviewsDisplay(),
-  ]);
+  const [jobs, googleReviewsDisplay] = await withFixtureRequest(() =>
+    Promise.all([getJobs(), getGoogleReviewsDisplay()])
+  );
 
   return (
     <>

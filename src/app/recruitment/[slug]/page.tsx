@@ -5,6 +5,7 @@ import {
   createSeoMetadata,
   type SeoLandingContent,
 } from "@/components/SeoLandingPage";
+import { withFixtureRequest } from "@/lib/fixture-request";
 import { getJobs } from "@/lib/jobs";
 import { jobsForRecruitmentPage } from "@/lib/location-jobs";
 import { getRecruitmentPage } from "@/lib/recruitment-pages";
@@ -38,7 +39,7 @@ export default async function RecruitmentPage({ params }: Props) {
 
   if (!page) notFound();
 
-  const matches = jobsForRecruitmentPage(page.slug, await getJobs()).slice(0, 6);
+  const matches = jobsForRecruitmentPage(page.slug, await withFixtureRequest(() => getJobs())).slice(0, 6);
   const content: SeoLandingContent = {
     ...page,
     pagePath: `/recruitment/${page.slug}`,

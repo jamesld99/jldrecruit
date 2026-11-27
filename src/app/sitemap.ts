@@ -1,5 +1,6 @@
 import type { MetadataRoute } from "next";
 import { siteConfig } from "@/lib/constants";
+import { withFixtureRequest } from "@/lib/fixture-request";
 import { getJobs } from "@/lib/jobs";
 import { locationPages } from "@/lib/location-pages";
 import { getPublishedInsightArticles } from "@/lib/insights";
@@ -8,7 +9,7 @@ import { recruitmentPages } from "@/lib/recruitment-pages";
 export const dynamic = "force-dynamic";
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  const jobs = await getJobs();
+  const jobs = await withFixtureRequest(() => getJobs());
   const staticRoutes = [
     "",
     "/employers",

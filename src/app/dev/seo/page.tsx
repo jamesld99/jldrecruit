@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
 import { localDevelopmentAuthorised } from "@/lib/enquiry";
+import { withFixtureRequest } from "@/lib/fixture-request";
 import { createMetadata } from "@/lib/metadata";
 import { getJobs } from "@/lib/jobs";
 import { getVacancies } from "@/lib/vacancies";
@@ -17,6 +18,7 @@ export const metadata = createMetadata({
 });
 
 export default async function DevSeoPage() {
+  return withFixtureRequest(async () => {
   if (!localDevelopmentAuthorised()) notFound();
 
   const vacancies = getVacancies();
@@ -78,4 +80,5 @@ export default async function DevSeoPage() {
       </div>
     </section>
   );
+  });
 }

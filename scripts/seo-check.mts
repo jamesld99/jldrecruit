@@ -10,7 +10,9 @@ import { clearDiscoveryMemory, createGoogleIndexingTransport, createIndexNowTran
 import { emptyLedger, readLedger } from "../src/lib/discovery-ledger.ts";
 import { compareAndSwapDiscoveryState, establishDiscoveryState, readDiscoveryState } from "../src/lib/discovery-git.ts";
 import { closingOnForEarlyClose, closingOnForReopenedVacancy, reviewDueOn, suggestedClosingOn } from "../src/lib/vacancy-lifecycle.ts";
-import { isEnquiryMockTransport, isHostingVariable, localDevelopmentAuthorised, localQaAuthorised, reviewFixtureEnabled, reviewsFetchEnabled } from "../src/lib/enquiry.ts";
+import { isEnquiryMockTransport, isHostingVariable, localDevelopmentAuthorised, localQaAuthorised, loopbackListenerConfirmed, recordListeningAddress, resetListeningAddresses, reviewFixtureEnabled, reviewsFetchEnabled, setFixtureAuthorityForTests } from "../src/lib/enquiry.ts";
+import { phoneFieldPattern } from "../src/lib/form-patterns.ts";
+import { recruitmentPages } from "../src/lib/recruitment-pages.ts";
 import { sendEnquiryEmail } from "../src/lib/enquiry-server.ts";
 import { locationPages } from "../src/lib/location-pages.ts";
 import { jobsForLocationPage, vacancyGroup, vacancyIsInArea } from "../src/lib/location-jobs.ts";
@@ -396,10 +398,25 @@ const restoreLocalFixtures = useEnvironment({
   VACANCY_CLOCK: "1999-01-01",
 });
 try {
+  recordListeningAddress("127.0.0.1");
+  setFixtureAuthorityForTests(true);
+  if (!loopbackListenerConfirmed()) throw new Error("A loopback listener was not recognised");
   if (!reviewFixtureEnabled() || !isEnquiryMockTransport()) throw new Error("The local review fixture did not load");
   if (!getVacancyBySlug(LOCAL_EXPIRY_FIXTURE_SLUG)) throw new Error("The local expiry fixture did not load");
   if (londonDateString() !== "1999-01-01") throw new Error("The local vacancy clock did not load");
   if (!localQaAuthorised()) throw new Error("Explicit local QA was not recognised");
+  setFixtureAuthorityForTests(false);
+  if (reviewFixtureEnabled() || getVacancyBySlug(LOCAL_EXPIRY_FIXTURE_SLUG) || londonDateString() === "1999-01-01") {
+    throw new Error("A public-looking request still rendered a local fixture");
+  }
+  setFixtureAuthorityForTests(true);
+  resetListeningAddresses();
+  recordListeningAddress("0.0.0.0");
+  if (loopbackListenerConfirmed() || reviewFixtureEnabled() || isEnquiryMockTransport() || getVacancyBySlug(LOCAL_EXPIRY_FIXTURE_SLUG)) {
+    throw new Error("A wildcard listener still exposed a local fixture");
+  }
+  resetListeningAddresses();
+  recordListeningAddress("127.0.0.1");
 
   const hostedIndicators = {
     VERCEL: "1",
@@ -466,6 +483,8 @@ try {
   }
 } finally {
   restoreLocalFixtures();
+  resetListeningAddresses();
+  setFixtureAuthorityForTests(null);
 }
 
 const sampleVacancy = {
@@ -891,6 +910,21 @@ if (londonValidThrough("2027-07-01") !== "2027-07-02T00:00:00+01:00") {
 }
 if (readFileSync(new URL("../src/app/company-information/page.tsx", import.meta.url), "utf8").includes("PL12 6TT")) {
   throw new Error("The unapproved registered office was rendered");
+}
+const phonePattern = new RegExp(`^(?:${phoneFieldPattern})$`, "v");
+if (!phonePattern.test("07123 456789") || phonePattern.test("123")) {
+  throw new Error("The phone pattern does not match a normal UK number");
+}
+const firePage = recruitmentPages.find((page) => page.slug === "fire-security-recruitment");
+if (!firePage || firePage.overview.some((paragraph) => /actively recruiting/i.test(paragraph))) {
+  throw new Error("The fire page still claims active vacancies by area");
+}
+const editorial = /does not invent|does not imply|Say “|Essex is not London|pedestrian-door pay figure/i;
+if (locationPages.some((page) => page.overview.some((paragraph) => editorial.test(paragraph)))) {
+  throw new Error("A location page still contains an editorial note");
+}
+if (locationPages.some((page) => page.overview.some((paragraph) => /listed as regional coverage/.test(paragraph)))) {
+  throw new Error("The shared job-card explanation is still in the page introduction");
 }
 
 const firstParagraphs = locationPages.map((page) => page.overview[0]);

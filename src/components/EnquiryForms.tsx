@@ -3,6 +3,7 @@
 import { useEffect, useId, useState, FormEvent } from "react";
 import Link from "next/link";
 import { CURRENT_LOCATION_ERROR, currentLocationIsValid, isRelevantExperience, RELEVANT_EXPERIENCE_OPTIONS } from "@/lib/candidate-questions";
+import { phoneFieldPattern } from "@/lib/form-patterns";
 import { primarySectors, siteConfig } from "@/lib/constants";
 import { MAX_CV_BYTES } from "@/lib/enquiry-limits";
 
@@ -495,7 +496,7 @@ function CandidateEnquiryForm({
             autoComplete="tel"
             inputMode="tel"
             maxLength={40}
-            pattern="[0-9+().\-\s]{8,40}"
+            pattern={phoneFieldPattern}
             title="Enter a valid phone number."
             placeholder="07123 456789"
             aria-describedby="candidate-phone-hint"
@@ -619,23 +620,20 @@ export function EnquiryForms({
   employerDeliveryTest?: boolean;
 }) {
   useEffect(() => {
-    if (window.location.hash !== "#candidates") return;
-    const candidate = document.getElementById("audience-candidate");
-    if (candidate instanceof HTMLInputElement) candidate.checked = true;
-  }, []);
+    const id =
+      window.location.hash === "#candidates" || defaultTab === "candidate"
+        ? "audience-candidate"
+        : "audience-employer";
+    const choice = document.getElementById(id);
+    if (choice instanceof HTMLInputElement) choice.checked = true;
+  }, [defaultTab]);
 
   return (
     <div className="enquiry-switch">
       <div className="mb-8 flex rounded-full border border-brand-200 bg-brand-50/60 p-1" role="radiogroup" aria-label="Who is contacting JLD Recruit">
-        <input
-          className="enquiry-choice"
-          type="radio"
-          name="enquiry-audience"
-          id="audience-employer"
-          defaultChecked={defaultTab !== "candidate"}
-        />
+        <input className="enquiry-choice" type="radio" name="enquiry-audience" id="audience-employer" />
         <label htmlFor="audience-employer">I&apos;m hiring</label>
-        <input className="enquiry-choice" type="radio" name="enquiry-audience" id="audience-candidate" defaultChecked={defaultTab === "candidate"} />
+        <input className="enquiry-choice" type="radio" name="enquiry-audience" id="audience-candidate" />
         <label htmlFor="audience-candidate">I&apos;m looking for work</label>
       </div>
       <p className="mb-6 text-sm text-navy-700">
