@@ -174,7 +174,7 @@ const insightArticleRecords: InsightArticle[] = [
       {
         heading: "Scotland and the rest of the UK",
         body:
-          "Employers looking for an HGV technician in Glasgow or elsewhere in Scotland use the same recruitment service as England, Wales and Northern Ireland. There is a Glasgow HGV page for that search. It does not claim a local office or a different Scottish pay scale, because no separate official Scottish workshop average was found for this guide.\n\nSend the workshop, fleet or mobile brief through the employer form, or start from the HGV recruitment page.",
+          "If you are hiring an HGV technician in Glasgow or elsewhere in Scotland, use the same recruitment service as England, Wales and Northern Ireland. Start with HGV recruitment in Glasgow. That page does not add a Glasgow office or a separate Scottish pay scale. No official Scottish workshop average was found for this guide.\n\nSend the workshop, fleet or mobile brief through the employer form, or start from the HGV recruitment page.",
       },
     ],
   },

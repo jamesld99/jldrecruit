@@ -159,17 +159,22 @@ body {
   display: none;
 }
 
-.enquiry-switch:not(:has(#candidates:target)) .hash-switch a[href="#employers"]::after,
+.enquiry-switch:not(:has(#candidates:target)):not(:has(#register-candidate:target)) .hash-switch a[href="#employers"]::after,
 .enquiry-switch:has(#employers:target) .hash-switch a[href="#employers"]::after,
 .enquiry-switch:has(#candidates:target) .hash-switch a[href="#candidates"]::after {
   content: " (selected)";
 }
 
-.enquiry-switch p label[for="audience-candidate"] {
+.register-candidate {
   color: #005a9e;
   font-weight: 600;
   text-decoration: underline;
-  cursor: pointer;
+  text-underline-offset: 0.15em;
+}
+
+.register-candidate:focus-visible {
+  outline: 2px solid #0078c8;
+  outline-offset: 3px;
 }
 
 .audience-tabs label[for="audience-employer"],
@@ -237,4 +242,24 @@ body {
 
 .enquiry-switch:has(#audience-candidate:checked) .enquiry-panel-candidate {
   display: block;
+}
+
+/* A real link, so the inline action stays in the tab order after hiring is selected. */
+.enquiry-switch:has(#register-candidate:target) .enquiry-panel-employer,
+.enquiry-switch:has(#register-candidate:target) .audience-tabs {
+  display: none;
+}
+
+.enquiry-switch:has(#register-candidate:target) .enquiry-panel-candidate,
+.enquiry-switch:has(#register-candidate:target) .hash-switch {
+  display: flex;
+}
+
+.enquiry-switch:has(#register-candidate:target) .enquiry-panel-candidate {
+  display: block;
+}
+
+.enquiry-switch:has(#register-candidate:target) .hash-switch a[href="#candidates"]::after,
+.enquiry-switch:has(#register-candidate:target) #register-candidate::after {
+  content: " (selected)";
 }

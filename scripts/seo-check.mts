@@ -940,6 +940,21 @@ if (localRequestAuthority(loopbackRequest("example.com, 127.0.0.1"))) {
   throw new Error("A public forwarded host was accepted because it was not first");
 }
 if (localRequestAuthority(loopbackRequest("127.0.0.1,"))) throw new Error("A malformed forwarded host was accepted");
+const forwardedRequest = (forwarded: string) => new Request("http://127.0.0.1/", {
+  headers: { host: "127.0.0.1", forwarded },
+});
+if (!localRequestAuthority(forwardedRequest("host=127.0.0.1"))) {
+  throw new Error("A single loopback Forwarded host was refused");
+}
+if (localRequestAuthority(forwardedRequest("host=127.0.0.1;host=example.com"))) {
+  throw new Error("Duplicate conflicting Forwarded host parameters were accepted");
+}
+if (localRequestAuthority(forwardedRequest("host=")) || localRequestAuthority(forwardedRequest('host=""'))) {
+  throw new Error("A blank Forwarded host was accepted");
+}
+if (localRequestAuthority(forwardedRequest('host="127.0.0.1'))) {
+  throw new Error("A malformed Forwarded host was accepted");
+}
 const editorialPages = [
   ...recruitmentPages.flatMap((page) => page.overview),
   ...getPublishedInsightArticles().flatMap((article) => (article.sections ?? []).map((section) => section.body)),

@@ -125,14 +125,52 @@ function headerList(value: string | null) {
   return parts.some((part) => part === "") ? null : parts;
 }
 
+function forwardedParameters(element: string) {
+  const params: string[] = [];
+  let current = "";
+  let quoted = false;
+  for (const char of element) {
+    if (char === '"') {
+      quoted = !quoted;
+      current += char;
+      continue;
+    }
+    if (char === ";" && !quoted) {
+      params.push(current);
+      current = "";
+      continue;
+    }
+    current += char;
+  }
+  if (quoted) return null;
+  params.push(current);
+  return params;
+}
+
+/** Every host parameter, including duplicates and blank values. Malformed input refuses the request. */
 function forwardedHosts(value: string | null) {
   if (value === null) return [];
   const hosts: string[] = [];
-  for (const part of value.split(",")) {
-    const match = part.match(/(?:^|;)\s*host=("?)([^";]+)\1/i);
-    if (!match) continue;
-    if (!match[2].trim()) return null;
-    hosts.push(match[2].trim());
+  for (const element of value.split(",")) {
+    if (element.trim() === "") return null;
+    const params = forwardedParameters(element);
+    if (!params) return null;
+    let seenHost = false;
+    for (const param of params) {
+      if (param.trim() === "") continue;
+      const separator = param.indexOf("=");
+      const name = (separator === -1 ? param : param.slice(0, separator)).trim().toLowerCase();
+      if (name !== "host") continue;
+      if (separator === -1 || seenHost) return null;
+      seenHost = true;
+      let raw = param.slice(separator + 1).trim();
+      if (raw.startsWith('"')) {
+        if (raw.length < 2 || !raw.endsWith('"') || raw.slice(1, -1).includes('"')) return null;
+        raw = raw.slice(1, -1);
+      }
+      if (!raw.trim()) return null;
+      hosts.push(raw.trim());
+    }
   }
   return hosts;
 }

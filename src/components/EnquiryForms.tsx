@@ -621,12 +621,16 @@ export function EnquiryForms({
 }) {
   useEffect(() => {
     const choose = () => {
+      const hash = window.location.hash;
       const id =
-        window.location.hash === "#candidates" || defaultTab === "candidate"
+        hash === "#candidates" || hash === "#register-candidate" || defaultTab === "candidate"
           ? "audience-candidate"
           : "audience-employer";
       const choice = document.getElementById(id);
       if (choice instanceof HTMLInputElement) choice.checked = true;
+      if (hash === "#register-candidate") {
+        history.replaceState(null, "", `${window.location.pathname}${window.location.search}#candidates`);
+      }
     };
     choose();
     window.addEventListener("hashchange", choose);
@@ -645,13 +649,14 @@ export function EnquiryForms({
         <input className="enquiry-choice" type="radio" name="enquiry-audience" id="audience-candidate" />
         <label htmlFor="audience-candidate">I&apos;m looking for work</label>
       </div>
-      <p className="mb-6 text-sm text-navy-700">
-        <label htmlFor="audience-candidate">Register as a candidate</label>
-        {" "}
-        if you are looking for work. Employers can use the hiring form on this page.
-      </p>
-
       <div id="employers" className="enquiry-panel-employer">
+        <p className="mb-6 text-sm text-navy-700">
+          <a id="register-candidate" className="register-candidate" href="#register-candidate">
+            Register as a candidate
+          </a>
+          {" "}
+          if you are looking for work. Employers can use the hiring form on this page.
+        </p>
         <h2 className="mb-2 text-xl font-bold text-navy-900">Submit a vacancy</h2>
         <p className="mb-6 text-sm text-navy-600">
           Tell James the role, where the work is based, the pay if it is agreed, and how soon you need someone. If a detail is not agreed yet, write To be confirmed. He uses this to see whether he can help and what to ask next.
