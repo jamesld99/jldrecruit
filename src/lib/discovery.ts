@@ -670,6 +670,7 @@ export async function runDiscoveryCycle(options: {
         return receiptBlocksSend(receipt);
       }))
     : [];
+  if (cursor) ledger = { ...ledger, cursor };
   const owned = async () => !options.stillOwner || (await options.stillOwner());
   let held = false;
   let unsent: { provider: "indexnow" | "google-indexing"; url: string } | null = null;

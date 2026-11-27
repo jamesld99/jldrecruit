@@ -148,12 +148,22 @@ try {
         ownershipPending: cycle.ownershipPending ?? [],
       }));
       console.log(`A ${last.provider} call for ${last.url} returned ${last.status}, but the receipt was not persisted. The earlier reservation stays ambiguous and must not be repeated. This is not exactly-once delivery.`);
-    } else if (cycle.unsent) {
+    } else if (cycle.unsent || cycle.reservedUnsent) {
+      const missed = cycle.unsent ?? cycle.reservedUnsent;
+      const released = compareAndSwapDiscoveryState(repo, stateSha, { ledger: cycle.ledger, claim: null });
+      const shared = released.ok ? publishSharedState(stateSha) : "failed" as const;
       const accepted = cycle.results.filter((result) => result.status >= 200 && result.status < 300 && result.status !== 202);
-      console.log(`The reservation for ${cycle.unsent.provider} ${cycle.unsent.url} was not stored, so that notification was not sent. ${accepted.length} earlier accepted notification${accepted.length === 1 ? "" : "s"} remain accepted. This is not exactly-once delivery.`);
-    } else if (cycle.reservedUnsent) {
-      const accepted = cycle.results.filter((result) => result.status >= 200 && result.status < 300 && result.status !== 202);
-      console.log(`The reservation for ${cycle.reservedUnsent.provider} ${cycle.reservedUnsent.url} was stored, but the notification was not sent because the lease no longer covered it. ${accepted.length} earlier accepted notification${accepted.length === 1 ? "" : "s"} remain accepted. This is not exactly-once delivery.`);
+      const reason = cycle.unsent
+        ? "was not stored, so that notification was not sent"
+        : "was stored, but the notification was not sent because the lease no longer covered it";
+      console.log(JSON.stringify({
+        accepted: accepted.map((result) => result.url),
+        failed: cycle.results.filter((result) => result.status === 401 || result.status === 403).map((result) => result.url),
+        pending: cycle.ownershipPending ?? [],
+        unsent: missed ? [`${missed.provider} ${missed.url}`] : [],
+        claimReleased: shared === "shared" || shared === "local",
+      }));
+      console.log(`The reservation for ${missed?.provider} ${missed?.url} ${reason}. ${accepted.length} earlier accepted notification${accepted.length === 1 ? "" : "s"} remain accepted. This is not exactly-once delivery.`);
     } else {
       console.log("The lease was no longer valid before the next notification. Nothing was sent. This is not exactly-once delivery.");
     }
@@ -161,6 +171,9 @@ try {
   }
   const saved = compareAndSwapDiscoveryState(repo, stateSha, { ledger: cycle.ledger, claim: null });
   const shared = saved.ok ? publishSharedState(stateSha) : "failed" as const;
+  const accepted = cycle.results.filter((result) => result.status >= 200 && result.status < 300 && result.status !== 202);
+  const failed = cycle.results.filter((result) => result.status === 401 || result.status === 403 || result.status === 0);
+  const pending = cycle.results.filter((result) => result.status === 202 || result.status === 429 || result.status >= 500);
   console.log(JSON.stringify({
     baselined: cycle.baselined,
     planned: cycle.plan.indexNow.urlList.length,
@@ -170,6 +183,10 @@ try {
     persisted: shared === "shared",
     shared,
     googleUnavailable,
+    accepted: accepted.map((result) => `${result.provider} ${result.url}`),
+    failed: failed.map((result) => `${result.provider} ${result.url}`),
+    pending: pending.map((result) => `${result.provider} ${result.url}`),
+    unsent: googleUnavailable ? cycle.plan.indexingApi.map((operation) => `google-indexing ${operation.url}`) : [],
     ownershipPending: cycle.ownershipPending ?? [],
     pages: pages.length,
   }));

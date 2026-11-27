@@ -31,12 +31,23 @@ jobs:
           cache: npm
       - run: npm ci
       - name: Fetch the notification state
+        id: state
         run: |
-          git fetch origin discovery-state || true
-          if git rev-parse --verify --quiet refs/remotes/origin/discovery-state >/dev/null; then
-            git update-ref refs/heads/discovery-state refs/remotes/origin/discovery-state
+          set +e
+          git ls-remote --exit-code --heads origin refs/heads/discovery-state >/dev/null
+          status=$?
+          set -e
+          if [ "$status" -eq 0 ]; then
+            git fetch --no-tags origin refs/heads/discovery-state:refs/heads/discovery-state
+            echo "present=true" >> "$GITHUB_OUTPUT"
+          elif [ "$status" -eq 2 ]; then
+            echo "present=false" >> "$GITHUB_OUTPUT"
+            echo "The discovery-state branch is not established. Nothing was sent."
+          else
+            exit "$status"
           fi
       - name: Reconcile against the fetched state
+        if: steps.state.outputs.present == 'true'
         run: node --experimental-strip-types --import ./scripts/alias-register.mjs ./scripts/discovery-run.mts
         env:
           DISCOVERY_STATE_REPO: ${{ github.workspace }}
