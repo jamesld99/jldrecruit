@@ -1,3 +1,4 @@
+import Image from "next/image";
 import { SchemaScript } from "@/components/SchemaScript";
 import { siteConfig } from "@/lib/constants";
 import { createMetadata } from "@/lib/metadata";
@@ -70,6 +71,20 @@ export default function CompanyInformationPage() {
               <a href={`tel:${siteConfig.phone}`}>{siteConfig.phoneDisplay}</a>
             </li>
           </ul>
+          <figure className="not-prose my-8">
+            <a href={siteConfig.logo}>
+              <Image
+                src={siteConfig.logo}
+                alt="Official logo of JLD Recruit Ltd"
+                width={405}
+                height={233}
+                className="h-auto w-48"
+              />
+            </a>
+            <figcaption className="mt-3 text-sm text-navy-700">
+              Official logo of {siteConfig.legalName}, company number {siteConfig.companiesHouseNumber}.
+            </figcaption>
+          </figure>
           <h2>Registered office</h2>
           <p>
             The registered office will be published on this page when it matches
