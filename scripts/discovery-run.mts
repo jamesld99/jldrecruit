@@ -115,6 +115,10 @@ await writeLedger(ledgerPath, acknowledged);
 
 const indexNowKey = process.env.INDEXNOW_KEY;
 const allowSend = indexNowEnabled() || googleIndexingEnabled();
+const requestedSubmission = process.env.DISCOVERY_INITIAL_SUBMISSION?.trim();
+const initialSubmission = requestedSubmission === "preview" || requestedSubmission === "authorised"
+  ? requestedSubmission
+  : undefined;
 
 try {
   const cycle = await runDiscoveryCycle({
@@ -130,6 +134,7 @@ try {
     indexNowKey,
     now: now.toISOString(),
     pages,
+    initialSubmission,
     stillOwner: async () => confirmRemoteLease(repo, stateSha, claim.id, 25_000),
     persistBeforeSend: async (ledger) => {
       const saved = compareAndSwapDiscoveryState(repo, stateSha, { ledger, claim });
@@ -153,9 +158,12 @@ try {
       const released = compareAndSwapDiscoveryState(repo, stateSha, { ledger: cycle.ledger, claim: null });
       const shared = released.ok ? publishSharedState(stateSha) : "failed" as const;
       const accepted = cycle.results.filter((result) => result.status >= 200 && result.status < 300 && result.status !== 202);
+      const reservationRemains = Boolean(missed && cycle.ledger.receipts.some((receipt) => receipt.provider === missed.provider && receipt.url === missed.url && receipt.outcome === "ambiguous"));
       const reason = cycle.unsent
         ? "was not stored, so that notification was not sent"
-        : "was stored, but the notification was not sent because the lease no longer covered it";
+        : reservationRemains
+          ? "stays ambiguous because a request may already have left this run, and it will not be repeated automatically"
+          : "was released because the request had not been sent, so the notification remains pending";
       console.log(JSON.stringify({
         accepted: accepted.map((result) => result.url),
         failed: cycle.results.filter((result) => result.status === 401 || result.status === 403).map((result) => result.url),
@@ -189,7 +197,13 @@ try {
     unsent: googleUnavailable ? cycle.plan.indexingApi.map((operation) => `google-indexing ${operation.url}`) : [],
     ownershipPending: cycle.ownershipPending ?? [],
     pages: pages.length,
+    initialSubmission: initialSubmission ?? "off",
+    initialEligible: ("preview" in cycle ? cycle.preview ?? [] : []).filter((candidate) => candidate.eligible).map((candidate) => candidate.path),
+    initialExcluded: ("preview" in cycle ? cycle.preview ?? [] : []).filter((candidate) => !candidate.eligible).map((candidate) => `${candidate.path} ${candidate.reason}`),
   }));
+  if (initialSubmission) {
+    console.log("Provider acceptance is not indexing. A preview sends nothing. An authorised initial submission is limited to 20 URLs for each enabled provider.");
+  }
   if (!saved.ok || shared === "failed") {
     console.log("The provider result could not be persisted. A provider may already have accepted a notification. Reconcile the claim before running again. This is not exactly-once delivery.");
     process.exit(1);

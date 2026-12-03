@@ -6,7 +6,7 @@ import { parseSalaryRange, getJobPostingSchema, outwardPostcode } from "../src/l
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { clearDiscoveryMemory, createGoogleIndexingTransport, createIndexNowTransport, deliverDiscovery, discoveryRecordForExpiry, dispatchDiscovery, googleAccessTokenFromServiceAccount, googleIndexingEnabled, indexingOperation, indexNowBody, indexNowEnabled, parseLiveDocument, planDiscovery, reconcileReceipts, recordsFromVacancies, rollbackReceipts, runDiscoveryCycle, shouldRetryDiscoveryStatus, vacancyDiscoveryVersion } from "../src/lib/discovery.ts";
+import { clearDiscoveryMemory, createGoogleIndexingTransport, createIndexNowTransport, deliverDiscovery, discoveryRecordForExpiry, dispatchDiscovery, googleAccessTokenFromServiceAccount, googleIndexingEnabled, indexingOperation, indexNowBody, indexNowEnabled, parseLiveDocument, planDiscovery, reconcileReceipts, recordsFromVacancies, rollbackReceipts, runDiscoveryCycle, shouldRetryDiscoveryStatus, vacancyDiscoveryVersion, initialSubmissionCandidates } from "../src/lib/discovery.ts";
 import { emptyLedger, readLedger } from "../src/lib/discovery-ledger.ts";
 import { compareAndSwapDiscoveryState, establishDiscoveryState, readDiscoveryState } from "../src/lib/discovery-git.ts";
 import { closingOnForEarlyClose, closingOnForReopenedVacancy, reviewDueOn, suggestedClosingOn } from "../src/lib/vacancy-lifecycle.ts";
@@ -51,6 +51,16 @@ const unique = new Set(slugs);
 
 if (unique.size !== slugs.length) {
   throw new Error("Public vacancies include a duplicate slug");
+}
+const midlandsVacancy = getVacancyBySlug("lift-service-manager-midlands");
+if (
+  !midlandsVacancy ||
+  midlandsVacancy.status !== "closed" ||
+  midlandsVacancy.salary !== "From £50,000" ||
+  midlandsVacancy.closingOn ||
+  slugs.includes(midlandsVacancy.slug)
+) {
+  throw new Error("The Midlands vacancy must stay closed, at its advertised salary, without an invented closing date");
 }
 
 for (const vacancy of getVacancies()) {
@@ -914,6 +924,192 @@ try {
     version: "adapter",
   });
   if (googleAdapted.status !== 200 || providerCalls !== 2) throw new Error("The provider adapters did not run in isolation");
+
+  const closedBacklog = initialSubmissionCandidates(
+    [midlandsVacancy!],
+    "2026-12-03",
+    { "/jobs/lift-service-manager-midlands": liveJob }
+  );
+  if (closedBacklog.some((candidate) => candidate.eligible)) {
+    throw new Error("A closed vacancy was eligible for the initial submission");
+  }
+
+  const backlogDirectory = await mkdtemp(join(tmpdir(), "jld-backlog-"));
+  const backlogPath = join(backlogDirectory, "ledger.json");
+  const backlogRole = (slug: string, status = "open") => ({
+    ...sampleVacancy,
+    slug,
+    status,
+    overview: ["One duty."],
+    responsibilities: ["One responsibility."],
+    requirements: ["One requirement."],
+  });
+  const backlogRoles = Array.from({ length: 21 }, (_, index) => backlogRole(`regression-initial-role-${index}`));
+  const excludedRoles = [backlogRole("synthetic-expiry-fixture"), backlogRole("regression-closed-role", "closed")];
+  const backlogLive = Object.fromEntries([
+    ...backlogRoles.map((role) => [`/jobs/${role.slug}`, liveJob]),
+    ["/jobs/synthetic-expiry-fixture", liveJob],
+    ["/jobs/regression-closed-role", liveClosed],
+    ["/jobs/regression-hidden-role", { ...liveJob, noindex: true, hasJobPosting: false }],
+  ]);
+  const hiddenRole = backlogRole("regression-hidden-role");
+  let backlogCalls = 0;
+  const backlogTransport = async () => {
+    backlogCalls += 1;
+    return { status: 200 };
+  };
+  await runDiscoveryCycle({
+    vacancies: [...backlogRoles, ...excludedRoles, hiddenRole],
+    today: "2026-12-03",
+    ledgerPath: backlogPath,
+    establish: true,
+    allowSend: true,
+    live: backlogLive,
+    indexNow: backlogTransport,
+    google: backlogTransport,
+    indexNowKey: "local-proof-key",
+    sleep: async () => {},
+  });
+  if (backlogCalls !== 0) throw new Error("The baseline submitted the existing vacancy backlog");
+  const preview = await runDiscoveryCycle({
+    vacancies: [...backlogRoles, ...excludedRoles, hiddenRole, backlogRoles[0]],
+    today: "2026-12-03",
+    ledgerPath: backlogPath,
+    allowSend: true,
+    initialSubmission: "preview",
+    live: backlogLive,
+    indexNow: backlogTransport,
+    google: backlogTransport,
+    indexNowKey: "local-proof-key",
+    sleep: async () => {},
+  });
+  const previewRows = "preview" in preview ? preview.preview ?? [] : [];
+  if (backlogCalls !== 0 || preview.attempted !== 0) throw new Error("The initial preview sent a notification");
+  if (!previewRows.some((candidate) => candidate.path === "/jobs/regression-initial-role-0" && candidate.eligible)) {
+    throw new Error("An eligible existing vacancy was left out of the initial preview");
+  }
+  if (previewRows.some((candidate) => candidate.path === "/jobs/synthetic-expiry-fixture" && candidate.eligible)) {
+    throw new Error("A fixture was eligible for the initial submission");
+  }
+  if (previewRows.some((candidate) => candidate.path === "/jobs/regression-closed-role" && candidate.eligible)) {
+    throw new Error("A closed vacancy was eligible for the initial submission");
+  }
+  if (previewRows.some((candidate) => candidate.path === "/jobs/regression-hidden-role" && candidate.eligible)) {
+    throw new Error("A noindex vacancy was eligible for the initial submission");
+  }
+  if (previewRows.filter((candidate) => candidate.path === "/jobs/regression-initial-role-0" && candidate.eligible).length !== 1) {
+    throw new Error("A duplicate vacancy was submitted twice");
+  }
+  const firstSubmission = await runDiscoveryCycle({
+    vacancies: [...backlogRoles, ...excludedRoles, hiddenRole],
+    today: "2026-12-03",
+    ledgerPath: backlogPath,
+    allowSend: true,
+    initialSubmission: "authorised",
+    live: backlogLive,
+    indexNow: backlogTransport,
+    google: backlogTransport,
+    indexNowKey: "local-proof-key",
+    providers: { indexNow: true, google: true },
+    sleep: async () => {},
+  });
+  if (backlogCalls !== 40 || firstSubmission.results.length !== 40) {
+    throw new Error(`The initial submission did not stop at the quota: ${backlogCalls}`);
+  }
+  const secondSubmission = await runDiscoveryCycle({
+    vacancies: [...backlogRoles, ...excludedRoles, hiddenRole],
+    today: "2026-12-03",
+    ledgerPath: backlogPath,
+    allowSend: true,
+    initialSubmission: "authorised",
+    live: backlogLive,
+    indexNow: backlogTransport,
+    google: backlogTransport,
+    indexNowKey: "local-proof-key",
+    providers: { indexNow: true, google: true },
+    sleep: async () => {},
+  });
+  if (backlogCalls !== 42 || secondSubmission.results.length !== 2) {
+    throw new Error("The initial submission repeated a stored URL or dropped the remainder");
+  }
+  const onlyIndexNow = await runDiscoveryCycle({
+    vacancies: backlogRoles,
+    today: "2026-12-03",
+    ledgerPath: backlogPath,
+    allowSend: true,
+    initialSubmission: "authorised",
+    live: backlogLive,
+    indexNow: backlogTransport,
+    google: backlogTransport,
+    indexNowKey: "local-proof-key",
+    providers: { indexNow: true, google: false },
+    sleep: async () => {},
+  });
+  if (onlyIndexNow.results.some((result) => result.provider === "google-indexing") || backlogCalls !== 42) {
+    throw new Error("A disabled Google provider was still called");
+  }
+
+  let leaseCalls = 0;
+  let ownershipChecks = 0;
+  const leaseDirectory = await mkdtemp(join(tmpdir(), "jld-lease-"));
+  const leasePath = join(leaseDirectory, "ledger.json");
+  await runDiscoveryCycle({
+    vacancies: [backlogRole("regression-lease-role")],
+    today: "2026-12-03",
+    ledgerPath: leasePath,
+    establish: true,
+    allowSend: true,
+    indexNowKey: "local-proof-key",
+    sleep: async () => {},
+  });
+  const releasedLease = await runDiscoveryCycle({
+    vacancies: [{ ...backlogRole("regression-lease-role"), salary: "£31,000" }],
+    today: "2026-12-04",
+    ledgerPath: leasePath,
+    allowSend: true,
+    live: { "/jobs/regression-lease-role": liveJob },
+    indexNow: async () => { leaseCalls += 1; return { status: 200 }; },
+    google: async () => { leaseCalls += 1; return { status: 200 }; },
+    indexNowKey: "local-proof-key",
+    providers: { indexNow: true, google: true },
+    persistBeforeSend: async () => true,
+    stillOwner: async () => {
+      ownershipChecks += 1;
+      return ownershipChecks === 1;
+    },
+    sleep: async () => {},
+  });
+  if (leaseCalls !== 0 || releasedLease.ledger.receipts.some((receipt) => receipt.outcome === "ambiguous")) {
+    throw new Error("A reservation was kept after the lease ended before the request");
+  }
+  const rejected = await runDiscoveryCycle({
+    vacancies: [{ ...backlogRole("regression-lease-role"), salary: "£31,000" }],
+    today: "2026-12-04",
+    ledgerPath: leasePath,
+    allowSend: true,
+    live: { "/jobs/regression-lease-role": liveJob },
+    indexNow: async () => ({ status: 400 }),
+    google: async () => ({ status: 200 }),
+    indexNowKey: "local-proof-key",
+    providers: { indexNow: true, google: false },
+    sleep: async () => {},
+  });
+  if (!rejected.results.some((result) => result.status === 400)) throw new Error("A rejected request was not recorded");
+  const rejectedAgain = await runDiscoveryCycle({
+    vacancies: [{ ...backlogRole("regression-lease-role"), salary: "£31,000" }],
+    today: "2026-12-04",
+    ledgerPath: leasePath,
+    allowSend: true,
+    live: { "/jobs/regression-lease-role": liveJob },
+    indexNow: async () => { throw new Error("rejected request was repeated"); },
+    google: async () => ({ status: 200 }),
+    indexNowKey: "local-proof-key",
+    providers: { indexNow: true, google: false },
+    sleep: async () => {},
+  });
+  if (rejectedAgain.attempted !== 0) throw new Error("A rejected notification was sent again");
+  await rm(backlogDirectory, { recursive: true, force: true });
+  await rm(leaseDirectory, { recursive: true, force: true });
 } finally {
   delete process.env.DISCOVERY_INDEXNOW;
   delete process.env.DISCOVERY_GOOGLE;

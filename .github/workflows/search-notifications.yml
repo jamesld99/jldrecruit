@@ -9,6 +9,15 @@ on:
   schedule:
     - cron: "17 2,8,14,20 * * *"
   workflow_dispatch:
+    inputs:
+      initial_submission:
+        description: "off, preview, or authorised. Scheduled runs stay off. Authorised sends the existing vacancy backlog once and does not index by itself."
+        type: choice
+        default: "off"
+        options:
+          - "off"
+          - "preview"
+          - "authorised"
 
 concurrency:
   group: discovery-reconcile
@@ -58,3 +67,4 @@ jobs:
           INDEXNOW_KEY: ${{ secrets.INDEXNOW_KEY }}
           GOOGLE_INDEXING_ACCESS_TOKEN: ${{ secrets.GOOGLE_INDEXING_ACCESS_TOKEN }}
           GOOGLE_INDEXING_SERVICE_ACCOUNT: ${{ secrets.GOOGLE_INDEXING_SERVICE_ACCOUNT }}
+          DISCOVERY_INITIAL_SUBMISSION: ${{ github.event_name == 'workflow_dispatch' && inputs.initial_submission || 'off' }}

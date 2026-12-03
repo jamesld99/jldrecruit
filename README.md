@@ -35,9 +35,11 @@ The sitemap does not use `lastmod`. Do not add a page only to make the sitemap l
 
 ## Search notifications
 
-Both external senders stay off for the website release. The workflow file is `.github/workflows/search-notifications.yml`. Its job does not run unless the repository variable `DISCOVERY_EXECUTION` is exactly `on`. Until then it does not fetch a state branch, update delivery state, contact a provider or use a runner. The initial release does not need that variable.
+Both external senders stay off until the owner turns them on. The workflow file is `.github/workflows/search-notifications.yml`. Its job does not run unless the repository variable `DISCOVERY_EXECUTION` is exactly `on`. Until then it does not fetch a state branch, update delivery state, contact a provider or use a runner. `DISCOVERY_GOOGLE` and `DISCOVERY_INDEXNOW` each have to be exactly `on` as well, so either provider can stay off while the other runs. `/api/jobs/revalidate` remains available and does not send notifications. `vercel.json` does not schedule it.
 
-The notification runner is not yet safe to activate. A claim is not a guarantee that only one runner sent, and an interruption after a provider accepts a call can send the same event again. Do not describe the current runner as having a shared claim before delivery. IndexNow and Google stay disabled. `/api/jobs/revalidate` remains available and does not send notifications. `vercel.json` does not schedule it.
+A scheduled run notifies a change after the ledger baseline. It does not submit vacancies that were already open at the baseline. Those existing URLs are submitted only by a workflow dispatch whose initial submission input is `authorised`, and only after a `preview` run. Preview sends nothing. Each authorised run sends at most 20 URLs to each enabled provider. The runner checks the live canonical page and sends only an open, complete vacancy that is indexable and still has JobPosting markup. Closed, expired, fixture, preview, duplicate and unchecked URLs are left out.
+
+The workflow allows one run in the group and publishes a short lease before a request. A second run does not send while that lease is current. A reservation that is stored and then loses the lease before the request is released, so the notice stays pending. If the request has already left the process and the result is not stored, the receipt stays ambiguous and is not repeated automatically. A provider that accepted that request may already have it. This is not exactly-once delivery. Acceptance by IndexNow or the Indexing API is not indexing. IndexNow calls carry one URL each. A 429 or 5xx is stored with a next attempt time and is retried on a later run. A 400, 401, 403 or 422 is stored as rejected for that version. The next run continues from the stored receipts, including notices that were still pending.
 
 The public site links to Google reviews. It does not call the Places API. A daily limit setting is not a shared request budget, and this release has no shared budget store.
 
@@ -55,7 +57,7 @@ Local mock delivery and fixtures need both `JLD_LOCAL_QA=authorised` and `JLD_QA
 
 ## Deployment and rollback
 
-Review the production build before a release. The current public deployment remains the 12 November 2026 deployment until a later release is approved. Rolling back a future release means promoting that earlier deployment. It does not mean rewriting Git history.
+Review the production build before a release. The current public deployment is Vercel production deployment 8112061531, completed at 14:21 UTC on 27 November 2026 from commit 5963ed104d1721c46fe2116ed9052a57ed51c57b. A later candidate is not public until that deployment is promoted. Rolling back the next release means promoting deployment 8112061531 again. It does not mean rewriting Git history. The earlier production deployment 7744680656, commit da2b7853d6033e4c27105072460061087e74a1bb, completed at 17:30 UTC on 12 November 2026, remains available only if a rollback past 27 November is approved separately.
 
 Dependency updates should keep `npm audit` and `npm audit --omit=dev` at zero findings. Do not use `npm audit fix --force`.
 

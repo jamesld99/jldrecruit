@@ -329,6 +329,69 @@ export type DiscoveryVacancy = {
   benefits?: string[];
 };
 
+/** One provider publish per URL, per run. Google's default daily quota stays well above four runs at this cap. */
+export const DISCOVERY_SEND_CAP = 20;
+/** Live checks allowed while preparing one initial submission. */
+export const INITIAL_SUBMISSION_CHECK_CAP = 40;
+
+export type InitialCandidate = {
+  path: string;
+  url: string;
+  version: string;
+  eligible: boolean;
+  reason: string;
+};
+
+export function initialSubmissionVersion(vacancy: DiscoveryVacancy) {
+  return `initial-${vacancyDiscoveryVersion(vacancy)}`;
+}
+
+export function assessInitialCandidate(
+  vacancy: DiscoveryVacancy,
+  today: string,
+  live?: LiveJobCheck
+): InitialCandidate {
+  const path = `/jobs/${vacancy.slug}`;
+  let url = path;
+  try {
+    url = canonicalUrl(path);
+  } catch {
+    url = path;
+  }
+  const version = initialSubmissionVersion(vacancy);
+  const rejected = (reason: string): InitialCandidate => ({ path, url, version, eligible: false, reason });
+  if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(vacancy.slug) || vacancy.slug.startsWith("synthetic-")) {
+    return rejected("The URL is a fixture, a preview or not a public vacancy.");
+  }
+  if (vacancy.status !== "open") return rejected("The vacancy is not open.");
+  if (vacancy.closingOn && vacancy.closingOn < today) return rejected("The vacancy closing day has passed.");
+  if (!vacancy.overview?.length || !vacancy.responsibilities?.length || !vacancy.requirements?.length) {
+    return rejected("The vacancy is not a complete public advert.");
+  }
+  if (!live) return rejected("The live page was not checked.");
+  if (!updateIsConfirmed(live)) return rejected("The live page is not an indexable JobPosting with a canonical URL.");
+  return { path, url, version, eligible: true, reason: "Eligible for a separately authorised initial submission." };
+}
+
+export function initialSubmissionCandidates(
+  vacancies: DiscoveryVacancy[],
+  today: string,
+  live: Record<string, LiveJobCheck> = {}
+) {
+  const seen = new Set<string>();
+  const candidates: InitialCandidate[] = [];
+  for (const vacancy of vacancies) {
+    const candidate = assessInitialCandidate(vacancy, today, live[ `/jobs/${vacancy.slug}` ]);
+    if (seen.has(candidate.url)) {
+      candidates.push({ ...candidate, eligible: false, reason: "The canonical URL is already in this submission." });
+      continue;
+    }
+    seen.add(candidate.url);
+    candidates.push(candidate);
+  }
+  return candidates;
+}
+
 export function vacancyDiscoveryVersion(vacancy: DiscoveryVacancy) {
   return [
     vacancy.status,
@@ -587,6 +650,8 @@ export async function runDiscoveryCycle(options: {
   providers?: { indexNow?: boolean; google?: boolean };
   establish?: boolean;
   pages?: { path: string; hash: string }[];
+  /** preview lists the backlog and sends nothing. authorised sends only that backlog. */
+  initialSubmission?: "preview" | "authorised";
 }) {
   const started = options.ledger ?? (options.ledgerPath ? await readLedger(options.ledgerPath) : emptyLedger());
   if (!started.baselined) {
@@ -689,6 +754,7 @@ export async function runDiscoveryCycle(options: {
   ) {
     if (!withinBudget() || !version) return "deferred" as const;
     if (!(await owned())) return "held" as const;
+    const beforeReservation = ledger;
     const reserved = rememberReceipt(ledger, {
       provider,
       url,
@@ -703,7 +769,10 @@ export async function runDiscoveryCycle(options: {
       return "held" as const;
     }
     ledger = reserved;
-    if (!(await owned())) return "reserved" as const;
+    if (!(await owned())) {
+      ledger = beforeReservation;
+      return "reserved" as const;
+    }
 
     let status = 0;
     let retryAfterSeconds: number | undefined;
@@ -743,7 +812,7 @@ export async function runDiscoveryCycle(options: {
     let nextAttemptAt: string | undefined;
     if (provider === "indexnow" && status === 202) outcome = "ownership-pending";
     else if (status >= 200 && status < 300) outcome = "accepted";
-    else if (status === 401 || status === 403) outcome = "rejected";
+    else if (status === 400 || status === 401 || status === 403 || status === 422) outcome = "rejected";
     else if (status === 429 || status >= 500) {
       outcome = "retry";
       const seconds = retryAfterSeconds && retryAfterSeconds > 0 ? retryAfterSeconds : 2;
@@ -767,8 +836,96 @@ export async function runDiscoveryCycle(options: {
     return outcome;
   }
 
+  if (options.initialSubmission) {
+    const checked: Record<string, LiveJobCheck> = { ...(options.live ?? {}) };
+    let checks = 0;
+    if (options.fetchLive) {
+      for (const vacancy of options.vacancies) {
+        if (checks >= INITIAL_SUBMISSION_CHECK_CAP || !withinBudget()) break;
+        const path = `/jobs/${vacancy.slug}`;
+        if (!checked[path]) {
+          checked[path] = await options.fetchLive(path);
+          checks += 1;
+        }
+      }
+    }
+    const preview = initialSubmissionCandidates(options.vacancies, options.today, checked);
+    const eligible = preview.filter((candidate) => candidate.eligible);
+    if (options.initialSubmission === "preview" || !canSend) {
+      return {
+        plan: planDiscovery([]),
+        ledger,
+        attempted: 0,
+        results,
+        sent: false,
+        baselined: true,
+        preview,
+      };
+    }
+    let indexNowSent = 0;
+    let googleSent = 0;
+    for (const candidate of eligible) {
+      if (held) break;
+      const blocked = (provider: "indexnow" | "google-indexing") => ledger.receipts.some((receipt) => {
+        if (receipt.provider !== provider || receipt.url !== candidate.url || receipt.version !== candidate.version) return false;
+        return receiptBlocksSend(receipt);
+      });
+      if (indexNowSelected && options.indexNow && options.indexNowKey && indexNowSent < DISCOVERY_SEND_CAP && !blocked("indexnow")) {
+        const outcome = await sendOne(
+          "indexnow",
+          candidate.url,
+          candidate.version,
+          "indexnow",
+          {
+            service: "indexnow",
+            endpoint: INDEXNOW_ENDPOINT,
+            body: indexNowBody({ ...plan, indexNow: { host: "www.jldrecruit.co.uk", urlList: [candidate.url], versions: { [candidate.url]: candidate.version } } }, options.indexNowKey),
+            version: candidate.version,
+          },
+          options.indexNow
+        );
+        indexNowSent += 1;
+        if (outcome === "held" || outcome === "reserved" || outcome === "unpersisted") held = true;
+      }
+      if (!held && googleSelected && options.google && googleSent < DISCOVERY_SEND_CAP && !blocked("google-indexing")) {
+        const outcome = await sendOne(
+          "google-indexing",
+          candidate.url,
+          candidate.version,
+          "URL_UPDATED",
+          {
+            service: "google-indexing",
+            endpoint: INDEXING_ENDPOINT,
+            body: indexingApiBody({ url: candidate.url, type: "URL_UPDATED", version: candidate.version }),
+            version: candidate.version,
+          },
+          options.google
+        );
+        googleSent += 1;
+        if (outcome === "held" || outcome === "reserved" || outcome === "unpersisted") held = true;
+      }
+    }
+    if (options.ledgerPath && canSend) await writeLedger(options.ledgerPath, ledger);
+    return {
+      plan: planDiscovery([]),
+      ledger,
+      attempted,
+      results,
+      sent: results.length > 0 && results.every((result) => result.status >= 200 && result.status < 300 && result.status !== 202),
+      baselined: true,
+      held,
+      preview,
+      ownershipPending: ledger.receipts.filter((receipt) => receipt.outcome === "ownership-pending").map((receipt) => receipt.url),
+      unsent,
+      reservedUnsent,
+      receiptPending: failedAfterSend,
+    };
+  }
+
+  let indexNowSent = 0;
   for (const url of pendingUrls) {
-    if (held) break;
+    if (held || indexNowSent >= DISCOVERY_SEND_CAP) break;
+    indexNowSent += 1;
     const version = plan.indexNow.versions[url];
     const outcome = await sendOne(
       "indexnow",
@@ -790,8 +947,11 @@ export async function runDiscoveryCycle(options: {
     }
   }
 
+  let googleSent = 0;
   if (!held && options.google) {
     for (const operation of googlePending) {
+      if (googleSent >= DISCOVERY_SEND_CAP) break;
+      googleSent += 1;
       const outcome = await sendOne(
         "google-indexing",
         operation.url,

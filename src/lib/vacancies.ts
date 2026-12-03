@@ -439,14 +439,18 @@ export const vacancies: Vacancy[] = [
       "Internal vacancy count 1. Do not display the count as a benefit.",
     ],
   }),
-  openVacancy({
+  {
     id: "jld-0019",
     displayOrder: 1,
+    publishedOn: "2026-11-12",
     slug: "lift-service-manager-midlands",
     title: "Lift Service Manager",
     sector: "Lifts",
     location: "Midlands and M6 corridor",
     salary: "From £50,000",
+    payFrequency: "year",
+    employmentType: "Permanent",
+    workPattern: "Full time",
     summary:
       "Lift Service Manager overseeing lift service operations across the Midlands and M6 corridor.",
     overview: [
@@ -459,14 +463,21 @@ export const vacancies: Vacancy[] = [
       "Maintain service quality and communication with customers.",
     ],
     requirements: ["Experience managing or supervising lift service operations is essential."],
+    desirable: [],
+    benefits: [],
+    applicationMethod: "email",
+    status: "closed",
+    employerConfidential: true,
     seoTitle: "Lift Service Manager, Midlands and M6 corridor",
     metaDescription:
-      "Lift service management role across the Midlands and M6 corridor, advertised by JLD Recruit Ltd.",
+      "This Midlands lift service manager vacancy is closed and is not accepting applications.",
+    publicationApproved: false,
     approvalNotes: [
       "Draft advert 3. Working hours and benefits were not confirmed and are omitted.",
       "Internal vacancy count 1. Do not display the count as a benefit.",
+      "James confirmed on 3 December 2026 that recruitment is no longer active. The URL stays. Status is closed. No placement was confirmed, so it is not filled. The advertised salary is unchanged.",
     ],
-  }),
+  },
   openVacancy({
     id: "jld-0003",
     displayOrder: 8,
