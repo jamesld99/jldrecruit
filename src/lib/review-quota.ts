@@ -12,10 +12,12 @@ export type ReviewQuotaStore = {
 
 /**
  * Place Details Enterprise + Atmosphere includes 1,000 free events a month,
- * then USD 25 per 1,000. Eight a day and 200 a UTC month stay inside that
- * free cap when this is the only use. The £5 billing alert is not this limit.
+ * then USD 25 per 1,000. Google's published way to stay inside that cap is a
+ * hard daily quota of 32, because 32 times 31 is 992. The website does not
+ * keep this counter: the Cloud quota is the shared limit. The £5 billing
+ * alert is not this limit.
  */
-export const reviewRequestLimits = { daily: 8, period: 200 };
+export const reviewRequestLimits = { daily: 32, period: 992 };
 
 export function emptyReviewQuota(): ReviewQuotaState {
   return { day: "", dayCount: 0, period: "", periodCount: 0 };
@@ -28,13 +30,21 @@ function calendarDay(value: string) {
   return date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day;
 }
 
-export function reviewQuotaIsUsable(state: ReviewQuotaState) {
-  if (!state || typeof state !== "object") return false;
+export function reviewQuotaIsUsable(state: ReviewQuotaState, now: Date) {
+  if (!state || typeof state !== "object" || Array.isArray(state) || Number.isNaN(now.getTime())) return false;
   const keys = Object.keys(state);
-  if (keys.some((key) => key !== "day" && key !== "dayCount" && key !== "period" && key !== "periodCount")) return false;
-  const dayOk = state.day === "" || calendarDay(state.day);
-  const periodOk = state.period === "" || /^\d{4}-(0[1-9]|1[0-2])$/.test(state.period);
-  return dayOk && periodOk && Number.isInteger(state.dayCount) && state.dayCount >= 0 && Number.isInteger(state.periodCount) && state.periodCount >= 0;
+  if (keys.length !== 4 || keys.some((key) => key !== "day" && key !== "dayCount" && key !== "period" && key !== "periodCount")) return false;
+  if (typeof state.day !== "string" || typeof state.period !== "string") return false;
+  if (typeof state.dayCount !== "number" || typeof state.periodCount !== "number") return false;
+  if (!Number.isInteger(state.dayCount) || state.dayCount < 0 || !Number.isInteger(state.periodCount) || state.periodCount < 0) return false;
+  const dayEmpty = state.day === "";
+  const periodEmpty = state.period === "";
+  if (dayEmpty !== periodEmpty) return false;
+  if (dayEmpty) return state.dayCount === 0 && state.periodCount === 0;
+  if (!calendarDay(state.day) || !/^\d{4}-(0[1-9]|1[0-2])$/.test(state.period)) return false;
+  if (state.period !== state.day.slice(0, 7) || state.dayCount > state.periodCount) return false;
+  const today = now.toISOString().slice(0, 10);
+  return state.day <= today && state.period <= today.slice(0, 7);
 }
 
 export function reviewQuotaDecision(
@@ -42,7 +52,7 @@ export function reviewQuotaDecision(
   now: Date,
   limits: { daily: number; period: number }
 ) {
-  if (!reviewQuotaIsUsable(state)) return { allowed: false as const, reason: "invalid" as const };
+  if (!reviewQuotaIsUsable(state, now)) return { allowed: false as const, reason: "invalid" as const };
   const day = now.toISOString().slice(0, 10);
   const period = day.slice(0, 7);
   const dayCount = state.day === day ? state.dayCount : 0;
@@ -67,7 +77,7 @@ export function recordReviewQuota(state: ReviewQuotaState, now: Date): ReviewQuo
   };
 }
 
-/** One shared slot is written before a provider request. A failed write does not allow the request. */
+/** A failed or contested write does not allow the request. */
 export async function reserveReviewSlot(
   store: ReviewQuotaStore,
   now: Date,
@@ -77,10 +87,12 @@ export async function reserveReviewSlot(
     for (let attempt = 0; attempt < 2; attempt += 1) {
       const current = await store.read();
       if (!current) return { allowed: false as const, reason: "missing" as const };
-      if (!reviewQuotaIsUsable(current.state)) return { allowed: false as const, reason: "invalid" as const };
+      if (!reviewQuotaIsUsable(current.state, now)) return { allowed: false as const, reason: "invalid" as const };
       const decision = reviewQuotaDecision(current.state, now, limits);
       if (!decision.allowed) return decision;
-      const saved = await store.write(current.sha, recordReviewQuota(current.state, now));
+      const next = recordReviewQuota(current.state, now);
+      if (!reviewQuotaIsUsable(next, now)) return { allowed: false as const, reason: "invalid" as const };
+      const saved = await store.write(current.sha, next);
       if (saved.ok) return { allowed: true as const, reason: "reserved" as const };
     }
     return { allowed: false as const, reason: "contended" as const };
@@ -89,7 +101,10 @@ export async function reserveReviewSlot(
   }
 }
 
-export function memoryReviewQuotaStore(initial: ReviewQuotaState = emptyReviewQuota()): ReviewQuotaStore & { snapshot: () => ReviewQuotaState } {
+export function memoryReviewQuotaStore(
+  initial: ReviewQuotaState = emptyReviewQuota(),
+  now: Date = new Date()
+): ReviewQuotaStore & { snapshot: () => ReviewQuotaState } {
   let sha = "0";
   let state = initial;
   return {
@@ -99,7 +114,7 @@ export function memoryReviewQuotaStore(initial: ReviewQuotaState = emptyReviewQu
     },
     async write(expectedSha, next) {
       await Promise.resolve();
-      if (expectedSha !== sha || !reviewQuotaIsUsable(next)) return { ok: false };
+      if (expectedSha !== sha || !reviewQuotaIsUsable(next, now)) return { ok: false };
       sha = String(Number(sha) + 1);
       state = next;
       return { ok: true };
@@ -107,77 +122,15 @@ export function memoryReviewQuotaStore(initial: ReviewQuotaState = emptyReviewQu
   };
 }
 
-function quotaFromUnknown(value: unknown): ReviewQuotaState | null {
+export function quotaFromUnknown(value: unknown, now: Date): ReviewQuotaState | null {
   if (!value || typeof value !== "object" || Array.isArray(value)) return null;
   const record = value as Record<string, unknown>;
-  if (Object.keys(record).some((key) => key !== "day" && key !== "dayCount" && key !== "period" && key !== "periodCount")) return null;
+  if (Object.keys(record).length !== 4) return null;
   const state = {
     day: record.day,
     dayCount: record.dayCount,
     period: record.period,
     periodCount: record.periodCount,
   } as ReviewQuotaState;
-  return reviewQuotaIsUsable(state) ? state : null;
-}
-
-/** Counts only. The GitHub file must not contain review text, and a lost compare-and-swap does not grant a request. */
-export function githubReviewQuotaStore(options: {
-  repo: string;
-  ref: string;
-  token: string;
-  fetchImpl?: typeof fetch;
-}): ReviewQuotaStore {
-  const fetchImpl = options.fetchImpl ?? fetch;
-  const endpoint = `https://api.github.com/repos/${options.repo}/contents/quota.json`;
-  const headers = {
-    accept: "application/vnd.github+json",
-    authorization: `Bearer ${options.token}`,
-    "content-type": "application/json",
-    "user-agent": "jld-review-quota",
-  };
-  return {
-    async read() {
-      const response = await fetchImpl(`${endpoint}?ref=${encodeURIComponent(options.ref)}`, {
-        headers,
-        signal: AbortSignal.timeout(4000),
-        cache: "no-store",
-      });
-      if (response.status === 404) return null;
-      if (!response.ok) throw new Error("The review quota could not be read.");
-      const body = await response.json() as { sha?: unknown; content?: unknown; encoding?: unknown };
-      if (typeof body.sha !== "string" || body.encoding !== "base64" || typeof body.content !== "string") return null;
-      const parsed = JSON.parse(Buffer.from(body.content.replace(/\s/g, ""), "base64").toString("utf8")) as unknown;
-      const state = quotaFromUnknown(parsed);
-      if (!state) return null;
-      return { sha: body.sha, state };
-    },
-    async write(expectedSha, state) {
-      if (!reviewQuotaIsUsable(state)) return { ok: false };
-      const response = await fetchImpl(endpoint, {
-        method: "PUT",
-        headers,
-        body: JSON.stringify({
-          message: "Reserve one Google reviews request",
-          content: Buffer.from(JSON.stringify(state)).toString("base64"),
-          sha: expectedSha,
-          branch: options.ref,
-        }),
-        signal: AbortSignal.timeout(4000),
-        cache: "no-store",
-      });
-      if (response.status === 409 || response.status === 422) return { ok: false };
-      if (!response.ok) throw new Error("The review quota could not be reserved.");
-      return { ok: true };
-    },
-  };
-}
-
-export function productionReviewQuotaStore(env: NodeJS.ProcessEnv = process.env): ReviewQuotaStore | null {
-  if (env.VERCEL_ENV !== "production") return null;
-  const token = env.REVIEW_QUOTA_TOKEN?.trim();
-  const repo = env.REVIEW_QUOTA_REPO?.trim();
-  const ref = env.REVIEW_QUOTA_REF?.trim() || "review-quota";
-  if (!token || !repo || !/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(repo)) return null;
-  if (!/^[A-Za-z0-9._-]+$/.test(ref)) return null;
-  return githubReviewQuotaStore({ repo, ref, token });
+  return reviewQuotaIsUsable(state, now) ? state : null;
 }

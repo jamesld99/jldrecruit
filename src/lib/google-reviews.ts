@@ -1,6 +1,6 @@
+import { createHmac, timingSafeEqual } from "node:crypto";
 import { siteConfig } from "@/lib/constants";
 import { reviewFixtureEnabled, reviewsFetchEnabled } from "@/lib/enquiry";
-import { productionReviewQuotaStore, reserveReviewSlot, reviewRequestLimits, type ReviewQuotaStore } from "@/lib/review-quota";
 
 export type GoogleReview = {
   authorName: string;
@@ -37,18 +37,20 @@ export type GoogleReviewsDisplay =
 
 const reviewFixture: GoogleReviewsData = {
   placeName: "JLD Recruit Ltd",
-  rating: 5,
-  totalReviews: 1,
-  reviews: [
-    {
-      authorName: "Example reviewer",
-      rating: 5,
-      text: "Synthetic review used only to check the carousel layout. This is not a customer review.",
-      relativeTime: "Layout sample",
-      publishedAt: "2026-11-26",
-      googleMapsUri: siteConfig.googleReviewsUrl,
-    },
-  ],
+  rating: 4.2,
+  totalReviews: 5,
+  reviews: [5, 4, 2, 3, 1].map((rating, index) => ({
+    authorName: `Layout sample ${index + 1}`,
+    rating,
+    text: index === 2
+      ? ""
+      : `Synthetic layout sample ${index + 1}. This is not a customer review.`,
+    relativeTime: "Layout sample",
+    publishedAt: `2026-11-${String(20 + index).padStart(2, "0")}`,
+    googleMapsUri: siteConfig.googleReviewsUrl,
+    ...(index === 3 ? { translated: true, visitLabel: "Visited November 2026" } : {}),
+    ...(index === 4 ? { flagContentUri: siteConfig.googleReviewsUrl } : {}),
+  })),
   mapsUrl: siteConfig.googleReviewsUrl,
   writeReviewUrl: siteConfig.googleWriteReviewUrl,
   syncedAt: "2026-11-26T00:00:00.000Z",
@@ -224,18 +226,35 @@ export async function fetchPlacesDetails(placeId: string, apiKey: string, fetchI
   return response.json() as Promise<PlacesDetailsResponse>;
 }
 
-/** Reserves one shared slot before the transport runs. Review text is not written anywhere. */
+export function reviewViewToken(secret: string, now: Date) {
+  if (!secret || Number.isNaN(now.getTime())) return "";
+  return createHmac("sha256", secret).update(`jld-reviews:${now.toISOString().slice(0, 10)}`).digest("base64url");
+}
+
+export function currentReviewViewToken(now = new Date()) {
+  return reviewViewToken(getApiKey(), now);
+}
+
+/** A direct request without today's page token does not reach Places. The token is not the API key. */
+export function reviewViewAllowed(request: Request, now: Date, secret = getApiKey()) {
+  const provided = request.headers.get("x-jld-review-view") ?? "";
+  const expected = reviewViewToken(secret, now);
+  const providedBytes = Buffer.from(provided);
+  const expectedBytes = Buffer.from(expected);
+  if (!secret || providedBytes.length === 0 || providedBytes.length !== expectedBytes.length) return false;
+  if (!timingSafeEqual(providedBytes, expectedBytes)) return false;
+  return request.headers.get("sec-fetch-site") === "same-origin"
+    && request.headers.get("sec-fetch-mode") === "cors"
+    && request.headers.get("sec-fetch-dest") === "empty";
+}
+
+/** One Places request. A failure, including an exhausted Cloud quota, returns the link and is not retried. */
 export async function presentGoogleReviews(options: {
   link: GoogleReviewsLink;
-  now: Date;
-  limits: { daily: number; period: number };
-  store?: ReviewQuotaStore | null;
   transport?: ((placeId: string) => Promise<PlacesDetailsResponse>) | null;
 }): Promise<GoogleReviewsDisplay> {
   const linkOnly = { mode: "link" as const, link: options.link };
-  if (!reviewsFetchEnabled() || !options.store || !options.transport) return linkOnly;
-  const reservation = await reserveReviewSlot(options.store, options.now, options.limits);
-  if (!reservation.allowed) return linkOnly;
+  if (!reviewsFetchEnabled() || !options.transport) return linkOnly;
   try {
     const payload = await options.transport(getPlaceId());
     const data = reviewsFromPlacesPayload(payload, getPlaceId());
@@ -252,23 +271,12 @@ export function localReviewFixture(): GoogleReviewsDisplay | null {
 }
 
 export async function loadPublicReviews(overrides: {
-  now?: Date;
-  store?: ReviewQuotaStore | null;
   transport?: ((placeId: string) => Promise<PlacesDetailsResponse>) | null;
 } = {}): Promise<GoogleReviewsDisplay | null> {
   const link = publicReviewLink();
   if (!link) return null;
   if (!reviewsFetchEnabled()) return { mode: "link", link };
-  const liveTransport = overrides.transport === undefined;
-  if (liveTransport && !getApiKey()) return { mode: "link", link };
-  const store = overrides.store === undefined ? productionReviewQuotaStore() : overrides.store;
-  if (!store) return { mode: "link", link };
+  if (overrides.transport === undefined && !getApiKey()) return { mode: "link", link };
   const transport = overrides.transport ?? (async (placeId: string) => fetchPlacesDetails(placeId, getApiKey()));
-  return presentGoogleReviews({
-    link,
-    now: overrides.now ?? new Date(),
-    limits: reviewRequestLimits,
-    store,
-    transport,
-  });
+  return presentGoogleReviews({ link, transport });
 }

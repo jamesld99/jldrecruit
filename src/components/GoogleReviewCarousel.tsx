@@ -32,7 +32,7 @@ function StarRating({ rating }: { rating: number }) {
   );
 }
 
-function ReviewCard({ review }: { review: GoogleReview }) {
+function ReviewCard({ review, hidden }: { review: GoogleReview; hidden: boolean }) {
   const name = review.authorUri ? (
     <a
       href={review.authorUri}
@@ -49,6 +49,8 @@ function ReviewCard({ review }: { review: GoogleReview }) {
   return (
     <article
       data-review-card
+      inert={hidden}
+      aria-hidden={hidden}
       className="flex h-auto min-h-full snap-start flex-col rounded-2xl border border-brand-100 bg-white p-6 card-shadow flex-[0_0_100%] sm:flex-[0_0_calc((100%-1.5rem)/2)] lg:flex-[0_0_calc((100%-3rem)/3)]"
     >
       <div className="flex items-start justify-between gap-4">
@@ -238,7 +240,11 @@ export function GoogleReviewCarousel({ reviews }: { reviews: GoogleReview[] }) {
           style={{ transform: `translateX(-${offset}px)` }}
         >
           {ordered.map((review, index) => (
-            <ReviewCard key={`${review.authorName}-${review.publishedAt ?? "undated"}-${index}`} review={review} />
+            <ReviewCard
+              key={`${review.authorName}-${review.publishedAt ?? "undated"}-${index}`}
+              review={review}
+              hidden={index < page.from || index >= page.to}
+            />
           ))}
         </div>
       </div>

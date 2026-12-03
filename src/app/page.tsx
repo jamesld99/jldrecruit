@@ -12,7 +12,7 @@ import { EnquiryForms } from "@/components/EnquiryForms";
 import { homepageMetaDescription, primarySectors, siteConfig } from "@/lib/constants";
 import { isEmployerDeliveryTest, isEnquiryFormAvailable, isLocalFormPreview, reviewsFetchEnabled } from "@/lib/enquiry";
 import { withFixtureRequest } from "@/lib/fixture-request";
-import { localReviewFixture, publicReviewLink } from "@/lib/google-reviews";
+import { currentReviewViewToken, localReviewFixture, publicReviewLink } from "@/lib/google-reviews";
 import { getJobs } from "@/lib/jobs";
 import { createMetadata } from "@/lib/metadata";
 import { getWebPageSchema } from "@/lib/schema";
@@ -27,9 +27,12 @@ export const metadata = createMetadata({
 });
 
 export default async function HomePage() {
-  const jobs = await withFixtureRequest(() => getJobs());
-  const fixtureReviews = localReviewFixture();
+  const { jobs, fixtureReviews } = await withFixtureRequest(async () => ({
+    jobs: await getJobs(),
+    fixtureReviews: localReviewFixture(),
+  }));
   const reviewLink = publicReviewLink();
+  const reviewsEnabled = reviewsFetchEnabled();
 
   return (
     <>
@@ -113,7 +116,11 @@ export default async function HomePage() {
       {fixtureReviews?.mode === "reviews" ? (
         <GoogleReviews data={fixtureReviews.data} fixture />
       ) : reviewLink ? (
-        <GoogleReviewsLive link={reviewLink} enabled={reviewsFetchEnabled()} />
+        <GoogleReviewsLive
+          link={reviewLink}
+          enabled={reviewsEnabled}
+          viewToken={reviewsEnabled ? currentReviewViewToken() : ""}
+        />
       ) : null}
 
       <RecruitmentSolutions

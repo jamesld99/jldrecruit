@@ -1,10 +1,12 @@
-import { loadPublicReviews } from "@/lib/google-reviews";
+import { loadPublicReviews, reviewViewAllowed } from "@/lib/google-reviews";
 
 export const dynamic = "force-dynamic";
 
-export async function GET() {
+export async function GET(request: Request) {
+  const headers = { "cache-control": "private, no-store" };
+  if (!reviewViewAllowed(request, new Date())) {
+    return Response.json({ mode: "link" }, { headers });
+  }
   const display = await loadPublicReviews();
-  return Response.json(display ?? { mode: "link" }, {
-    headers: { "cache-control": "private, no-store" },
-  });
+  return Response.json(display ?? { mode: "link" }, { headers });
 }

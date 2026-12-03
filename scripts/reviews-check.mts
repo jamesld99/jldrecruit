@@ -1,13 +1,15 @@
 import { readFileSync } from "node:fs";
 import { reviewsFetchEnabled } from "../src/lib/enquiry.ts";
-import { loadPublicReviews, PLACES_REVIEW_FIELD_MASK, reviewsFromPlacesPayload } from "../src/lib/google-reviews.ts";
+import { GET } from "../src/app/api/google-reviews/route.ts";
+import { loadPublicReviews, PLACES_REVIEW_FIELD_MASK, reviewViewAllowed, reviewViewToken, reviewsFromPlacesPayload } from "../src/lib/google-reviews.ts";
 import { reviewPageStart, reviewsOnPage, visibleReviewCount } from "../src/lib/review-carousel.ts";
 import {
   emptyReviewQuota,
-  githubReviewQuotaStore,
   memoryReviewQuotaStore,
-  productionReviewQuotaStore,
+  quotaFromUnknown,
   reserveReviewSlot,
+  reviewQuotaDecision,
+  reviewQuotaIsUsable,
   reviewRequestLimits,
 } from "../src/lib/review-quota.ts";
 
@@ -46,19 +48,21 @@ const payload = {
     { rating: 4, text: { text: "" }, authorAttribution: { displayName: "Blair" }, googleMapsUri: "https://maps.example/2" },
     { rating: 5, authorAttribution: { displayName: "Casey" } },
     { rating: 3, text: { text: "Translated" }, originalText: { text: "Original" }, authorAttribution: { displayName: "Drew", photoUri: "https://lh3.googleusercontent.com/a/example" }, googleMapsUri: "https://maps.example/4", flagContentUri: "https://maps.example/flag", visitDate: { year: 2026, month: 11 } },
-    { rating: 5, text: { text: "Unsafe" }, authorAttribution: { displayName: "Eden" }, googleMapsUri: "javascript:alert(1)" },
+    { rating: 1, text: { text: "Poor" }, authorAttribution: { displayName: "Eden" }, googleMapsUri: "https://maps.example/5" },
+    { rating: 5, text: { text: "Unsafe" }, authorAttribution: { displayName: "Fran" }, googleMapsUri: "javascript:alert(1)" },
   ],
 };
 const parsed = reviewsFromPlacesPayload(payload, "place");
-if (!parsed || parsed.reviews.map((review) => review.authorName).join(",") !== "Alex,Blair,Drew") {
-  fail("Google's review order was changed or a review without a source link was kept");
+if (!parsed || parsed.reviews.map((review) => review.authorName).join(",") !== "Alex,Blair,Drew,Eden") {
+  fail("Google's review order was changed, a low rating was removed, or a review without a source link was kept");
 }
 if (parsed.reviews[1].text !== "") fail("A rating without comments was given invented review text");
 if (!parsed.reviews[2].translated || !parsed.reviews[2].flagContentUri || parsed.reviews[2].visitLabel !== "Visited November 2026") {
   fail("Translation, the report link or the visit month was dropped");
 }
 if (parsed.reviews[2].authorPhotoUrl !== "https://lh3.googleusercontent.com/a/example") fail("A Google author photo was dropped");
-if (parsed.reviews.some((review) => review.authorName === "Eden")) fail("A review without an https source link was kept");
+if (parsed.reviews.some((review) => review.authorName === "Fran")) fail("A review without an https source link was kept");
+if (parsed.reviews.at(-1)?.rating !== 1) fail("A one-star review was removed");
 if (PLACES_REVIEW_FIELD_MASK.includes("reviewSummary") || !PLACES_REVIEW_FIELD_MASK.includes("reviews.googleMapsUri")) {
   fail("The Places field mask requested a summary or omitted the review source");
 }
@@ -75,8 +79,24 @@ if (!schemaUse.includes("export function getGoogleReviewsSchema")) fail("The unu
 const appPages = readFileSync(new URL("../src/app/page.tsx", import.meta.url), "utf8");
 if (appPages.includes("getGoogleReviewsSchema")) fail("Review structured data was added to the homepage");
 const liveClient = readFileSync(new URL("../src/components/GoogleReviewsLive.tsx", import.meta.url), "utf8");
+const reviewCopy = readFileSync(new URL("../src/components/GoogleReviews.tsx", import.meta.url), "utf8");
+const reviewSources = [
+  "src/lib/google-reviews.ts",
+  "src/lib/review-quota.ts",
+  "src/app/api/google-reviews/route.ts",
+  "src/components/GoogleReviewsLive.tsx",
+].map((path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8")).join("\n");
 if (liveClient.includes("GOOGLE_PLACES_API_KEY") || liveClient.includes("REVIEW_QUOTA_TOKEN")) {
   fail("The browser component can see a private credential");
+}
+if (reviewSources.includes("api.github.com") || reviewSources.includes("REVIEW_QUOTA_TOKEN")) {
+  fail("The website still depends on a GitHub token");
+}
+if (!reviewCopy.includes("Low ratings are not removed") || reviewCopy.includes("does not sort or filter")) {
+  fail("The review notice still claims that nothing is left out");
+}
+if (reviewRequestLimits.daily !== 32 || reviewRequestLimits.daily * 31 !== reviewRequestLimits.period) {
+  fail("The documented Cloud quota is not 32 a day inside a 31-day month");
 }
 
 function recordingTransport(body = payload) {
@@ -104,13 +124,37 @@ async function restore() {
   else process.env.GOOGLE_PLACES_API_KEY = savedKey;
 }
 
+const quotaCases = [
+  { day: "2026-12-03", dayCount: 1, period: "2026-11", periodCount: 1 },
+  { day: "2026-12-04", dayCount: 0, period: "2026-12", periodCount: 0 },
+  { day: "", dayCount: 1, period: "", periodCount: 0 },
+  { day: "", dayCount: 0, period: "", periodCount: 2 },
+  { day: "2026-12-03", dayCount: 4, period: "2026-12", periodCount: 3 },
+  { day: "2026-13-03", dayCount: 0, period: "2026-12", periodCount: 0 },
+  { day: "2026-12-03", dayCount: 0, period: "", periodCount: 0 },
+];
+if (quotaCases.some((state) => reviewQuotaIsUsable(state, now))) fail("An inconsistent quota state was accepted");
+if (!reviewQuotaIsUsable(emptyReviewQuota(), now)) fail("An empty quota was rejected");
+if (!reviewQuotaIsUsable({ day: "2026-12-01", dayCount: 2, period: "2026-12", periodCount: 4 }, now)) {
+  fail("A past day inside the current month was rejected");
+}
+if (quotaFromUnknown({ day: "2026-12-03", dayCount: "1", period: "2026-12", periodCount: 1 }, now) !== null) {
+  fail("A string counter was accepted");
+}
+if (reviewQuotaDecision({ day: "2026-12-03", dayCount: reviewRequestLimits.daily, period: "2026-12", periodCount: reviewRequestLimits.daily }, now, reviewRequestLimits).reason !== "daily") {
+  fail("A full daily allowance was not rejected");
+}
+if (reviewQuotaDecision({ day: "2026-12-01", dayCount: 1, period: "2026-12", periodCount: reviewRequestLimits.period }, now, reviewRequestLimits).reason !== "period") {
+  fail("A full monthly allowance was not rejected");
+}
+
 try {
   process.env.GOOGLE_REVIEWS_FETCH = "on";
   process.env.VERCEL_ENV = "preview";
   if (reviewsFetchEnabled()) fail("A preview deployment was allowed to call Places");
   const previewCalls = recordingTransport();
-  const preview = await loadPublicReviews({ now, store: memoryReviewQuotaStore(), transport: previewCalls.transport });
-  if (preview?.mode !== "link" || previewCalls.calls() !== 0) fail("A preview request consumed the production allowance");
+  const preview = await loadPublicReviews({ transport: previewCalls.transport });
+  if (preview?.mode !== "link" || previewCalls.calls() !== 0) fail("A preview request called Places");
 
   process.env.VERCEL_ENV = "production";
   process.env.GOOGLE_REVIEWS_FETCH = "approved";
@@ -118,135 +162,81 @@ try {
   process.env.GOOGLE_REVIEWS_FETCH = "on";
   if (!reviewsFetchEnabled()) fail("Production retrieval did not recognise the on switch");
 
-  const missing = recordingTransport();
-  const missingResult = await loadPublicReviews({ now, store: null, transport: missing.transport });
-  if (missingResult?.mode !== "link" || missing.calls() !== 0) fail("A missing quota store still called Places");
-
-  const invalid = recordingTransport();
-  const invalidStore = memoryReviewQuotaStore({ day: "2026-13-03", dayCount: 0, period: "2026-12", periodCount: 0 });
-  const invalidResult = await loadPublicReviews({ now, store: invalidStore, transport: invalid.transport });
-  if (invalidResult?.mode !== "link" || invalid.calls() !== 0) fail("An invalid quota was accepted");
-
-  const exhausted = recordingTransport();
-  const exhaustedStore = memoryReviewQuotaStore({ day: "2026-12-03", dayCount: reviewRequestLimits.daily, period: "2026-12", periodCount: 1 });
-  const exhaustedResult = await loadPublicReviews({ now, store: exhaustedStore, transport: exhausted.transport });
-  if (exhaustedResult?.mode !== "link" || exhausted.calls() !== 0) fail("An exhausted daily quota still called Places");
-
-  const periodCalls = recordingTransport();
-  const periodStore = memoryReviewQuotaStore({ day: "2026-12-01", dayCount: 0, period: "2026-12", periodCount: reviewRequestLimits.period });
-  const periodResult = await loadPublicReviews({ now, store: periodStore, transport: periodCalls.transport });
-  if (periodResult?.mode !== "link" || periodCalls.calls() !== 0) fail("An exhausted monthly quota still called Places");
-
-  let unavailableCalls = 0;
-  const unavailable = await loadPublicReviews({
-    now,
-    store: { async read() { throw new Error("quota store down"); }, async write() { return { ok: false }; } },
-    transport: async () => {
-      unavailableCalls += 1;
-      return payload;
-    },
-  });
-  if (unavailable?.mode !== "link" || unavailableCalls !== 0) fail("An unavailable quota store still called Places");
-
-  const failedStore = memoryReviewQuotaStore(emptyReviewQuota());
   let failedCalls = 0;
   const failedResult = await loadPublicReviews({
-    now,
-    store: failedStore,
     transport: async () => {
       failedCalls += 1;
       throw new Error("provider down");
     },
   });
-  if (failedResult?.mode !== "link" || failedCalls !== 1 || failedStore.snapshot().dayCount !== 1) {
-    fail("A provider error was retried or did not keep the reserved slot");
-  }
+  if (failedResult?.mode !== "link" || failedCalls !== 1) fail("A provider error was retried");
 
   const shown = recordingTransport();
-  const shownStore = memoryReviewQuotaStore(emptyReviewQuota());
-  const shownResult = await loadPublicReviews({ now, store: shownStore, transport: shown.transport });
+  const shownResult = await loadPublicReviews({ transport: shown.transport });
   if (shownResult?.mode !== "reviews" || shown.calls() !== 1 || shownResult.data.reviews[0].authorName !== "Alex") {
-    fail("A reserved request did not show the provider's first review");
+    fail("A provider response did not show the first review");
   }
   if (JSON.stringify(shownResult).includes(secret)) fail("The public review response contained the API key");
 
-  const shared = memoryReviewQuotaStore(emptyReviewQuota());
+  const shared = memoryReviewQuotaStore(emptyReviewQuota(), now);
   const limits = { daily: 1, period: 1 };
   const [first, second] = await Promise.all([
     reserveReviewSlot(shared, now, limits),
     reserveReviewSlot(shared, now, limits),
   ]);
-  const allowed = [first, second].filter((result) => result.allowed);
-  if (allowed.length !== 1 || shared.snapshot().dayCount !== 1) fail("Two concurrent requests reserved the same last slot");
-
-  process.env.VERCEL_ENV = "preview";
-  process.env.REVIEW_QUOTA_TOKEN = "local-token";
-  process.env.REVIEW_QUOTA_REPO = "jamesld99/jldrecruit";
-  if (productionReviewQuotaStore() !== null) fail("Preview built a production quota store");
-  delete process.env.REVIEW_QUOTA_TOKEN;
-  delete process.env.REVIEW_QUOTA_REPO;
-
-  const quotaBody = Buffer.from(JSON.stringify(emptyReviewQuota())).toString("base64");
-  let puts = 0;
-  const github = githubReviewQuotaStore({
-    repo: "jamesld99/jldrecruit",
-    ref: "review-quota",
-    token: "local-token",
-    fetchImpl: async (input, init) => {
-      const url = String(input);
-      if (!url.startsWith("https://api.github.com/repos/jamesld99/jldrecruit/contents/quota.json")) {
-        fail("The quota store contacted an unexpected host");
-      }
-      const headers = new Headers(init?.headers);
-      if (headers.get("authorization") !== "Bearer local-token") fail("The quota store omitted its token");
-      if ((init?.method ?? "GET") === "GET") {
-        return new Response(JSON.stringify({ sha: "abc", encoding: "base64", content: quotaBody }), { status: 200 });
-      }
-      puts += 1;
-      const sent = JSON.parse(String(init?.body)) as { content?: string; sha?: string; message?: string };
-      const decoded = Buffer.from(sent.content ?? "", "base64").toString("utf8");
-      if (decoded.includes("review") || sent.message?.includes("review text")) fail("The quota write stored review content");
-      if (sent.sha !== "abc") return new Response("conflict", { status: 409 });
-      return new Response("{}", { status: 200 });
+  if ([first, second].filter((result) => result.allowed).length !== 1 || shared.snapshot().dayCount !== 1) {
+    fail("Two concurrent reservations were both granted");
+  }
+  const contested = await reserveReviewSlot({
+    async read() {
+      return { sha: "1", state: emptyReviewQuota() };
     },
-  });
-  const reserved = await reserveReviewSlot(github, now, reviewRequestLimits);
-  if (!reserved.allowed || puts !== 1) fail("The shared quota did not accept one reservation");
-  const conflicted = githubReviewQuotaStore({
-    repo: "jamesld99/jldrecruit",
-    ref: "review-quota",
-    token: "local-token",
-    fetchImpl: async (_input, init) => {
-      if ((init?.method ?? "GET") === "GET") {
-        return new Response(JSON.stringify({ sha: "abc", encoding: "base64", content: quotaBody }), { status: 200 });
-      }
-      return new Response("conflict", { status: 409 });
+    async write() {
+      return { ok: false };
     },
-  });
-  const lost = await reserveReviewSlot(conflicted, now, reviewRequestLimits);
-  if (lost.allowed) fail("A lost compare-and-swap still allowed a provider request");
-  process.env.GOOGLE_REVIEWS_FETCH = "on";
-  process.env.VERCEL_ENV = "production";
-  let conflictCalls = 0;
-  const conflictedDisplay = await loadPublicReviews({
+  }, now, reviewRequestLimits);
+  if (contested.allowed) fail("A rejected reservation still allowed a request");
+  const invalidReservation = await reserveReviewSlot(
+    memoryReviewQuotaStore({ day: "2026-12-04", dayCount: 0, period: "2026-12", periodCount: 0 }, now),
     now,
-    store: conflicted,
-    transport: async () => {
-      conflictCalls += 1;
-      return payload;
-    },
-  });
-  if (conflictedDisplay?.mode !== "link" || conflictCalls !== 0) fail("A lost compare-and-swap still called Places");
+    reviewRequestLimits
+  );
+  if (invalidReservation.allowed || invalidReservation.reason !== "invalid") fail("A future-dated quota was reserved");
 
-  if (productionReviewQuotaStore({
-    VERCEL_ENV: "production",
-    REVIEW_QUOTA_TOKEN: "local-token",
-    REVIEW_QUOTA_REPO: "jamesld99/jldrecruit",
-    REVIEW_QUOTA_REF: "refs/heads/review-quota",
-  }) !== null) fail("A quota ref containing a path was accepted");
-  const routeSource = readFileSync(new URL("../src/app/api/google-reviews/route.ts", import.meta.url), "utf8");
-  if (!routeSource.includes("no-store") || routeSource.includes("GOOGLE_PLACES_API_KEY")) {
-    fail("The reviews route can be cached or can see the API key");
+  const token = reviewViewToken(secret, new Date());
+  const browserHeaders = {
+    "x-jld-review-view": token,
+    "sec-fetch-site": "same-origin",
+    "sec-fetch-mode": "cors",
+    "sec-fetch-dest": "empty",
+  };
+  if (!reviewViewAllowed(new Request("https://www.jldrecruit.co.uk/api/google-reviews", { headers: browserHeaders }), new Date(), secret)) {
+    fail("A same-origin page request was refused");
+  }
+  if (reviewViewAllowed(new Request("https://www.jldrecruit.co.uk/api/google-reviews"), new Date(), secret)) {
+    fail("A request without the page token was allowed");
+  }
+  process.env.GOOGLE_PLACES_API_KEY = secret;
+  const originalFetch = globalThis.fetch;
+  let placesCalls = 0;
+  globalThis.fetch = async (input) => {
+    if (String(input).includes("places.googleapis.com")) {
+      placesCalls += 1;
+      return new Response("quota", { status: 429 });
+    }
+    return originalFetch(input);
+  };
+  try {
+    const blocked = await GET(new Request("https://www.jldrecruit.co.uk/api/google-reviews"));
+    const blockedBody = await blocked.json() as { mode?: string };
+    const allowedRequest = await GET(new Request("https://www.jldrecruit.co.uk/api/google-reviews", { headers: browserHeaders }));
+    const allowedBody = await allowedRequest.json() as { mode?: string };
+    if (blockedBody.mode !== "link" || allowedBody.mode !== "link" || placesCalls !== 1) {
+      fail("The public route called Places without a page token or retried an exhausted quota");
+    }
+    if (JSON.stringify(allowedBody).includes(secret)) fail("The route response contained the API key");
+  } finally {
+    globalThis.fetch = originalFetch;
   }
 } finally {
   await restore();
