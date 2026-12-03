@@ -675,6 +675,55 @@ export async function fetchCanonicalLive(path: string, fetchImpl: typeof fetch =
   };
 }
 
+/** Wording for a run that stopped while holding the lease. Accepted work is never described as unsent. */
+export function discoveryHoldReport(cycle: {
+  results: { provider: string; url: string; status: number }[];
+  receiptPending?: boolean;
+  unsent?: { provider: string; url: string } | null;
+  reservedUnsent?: { provider: string; url: string } | null;
+  ledger: { receipts: { provider: string; url: string; outcome: string }[] };
+}) {
+  const accepted = cycle.results.filter((result) => result.status >= 200 && result.status < 300 && result.status !== 202);
+  const last = cycle.results.at(-1);
+  const partial = accepted.length > 0;
+  if (last && cycle.receiptPending) {
+    return {
+      outcome: "unknown" as const,
+      partial,
+      detail: `A ${last.provider} call for ${last.url} returned ${last.status}, but the receipt was not persisted. The outcome is unknown and must not be repeated. ${accepted.length} earlier accepted notification${accepted.length === 1 ? "" : "s"} remain accepted. This is not exactly-once delivery.`,
+    };
+  }
+  const missed = cycle.unsent ?? cycle.reservedUnsent ?? null;
+  if (missed) {
+    const reservationRemains = cycle.ledger.receipts.some((receipt) => (
+      receipt.provider === missed.provider && receipt.url === missed.url && receipt.outcome === "ambiguous"
+    ));
+    const unknown = !cycle.unsent && reservationRemains;
+    const action = unknown
+      ? `the outcome for ${missed.provider} ${missed.url} is unknown and must not be repeated`
+      : `${missed.provider} ${missed.url} was not attempted`;
+    return {
+      outcome: unknown ? "unknown" as const : "not-attempted" as const,
+      partial,
+      detail: partial
+        ? `Partial completion: ${accepted.length} notification${accepted.length === 1 ? "" : "s"} accepted. ${action}. This is not exactly-once delivery.`
+        : `${action}. Nothing was sent. This is not exactly-once delivery.`,
+    };
+  }
+  if (partial) {
+    return {
+      outcome: "not-attempted" as const,
+      partial: true,
+      detail: `Partial completion: ${accepted.length} notification${accepted.length === 1 ? "" : "s"} accepted before the lease ended. The next notification was not attempted. This is not exactly-once delivery.`,
+    };
+  }
+  return {
+    outcome: "not-attempted" as const,
+    partial: false,
+    detail: "The lease was no longer valid before the next notification. Nothing was sent. This is not exactly-once delivery.",
+  };
+}
+
 export async function runDiscoveryCycle(options: {
   vacancies: DiscoveryVacancy[];
   today: string;
@@ -965,7 +1014,11 @@ export async function runDiscoveryCycle(options: {
           options.indexNow
         );
         indexNowSent += 1;
-        if (outcome === "held" || outcome === "reserved" || outcome === "unpersisted") held = true;
+        if (outcome === "held" || outcome === "reserved" || outcome === "unpersisted") {
+          held = true;
+          if (outcome === "held") unsent ??= { provider: "indexnow", url: candidate.url };
+          if (outcome === "reserved") reservedUnsent ??= { provider: "indexnow", url: candidate.url };
+        }
       }
       if (!held && googleSelected && options.google && googleSent < DISCOVERY_SEND_CAP && !blocked("google-indexing")) {
         const outcome = await sendOne(
@@ -982,7 +1035,11 @@ export async function runDiscoveryCycle(options: {
           options.google
         );
         googleSent += 1;
-        if (outcome === "held" || outcome === "reserved" || outcome === "unpersisted") held = true;
+        if (outcome === "held" || outcome === "reserved" || outcome === "unpersisted") {
+          held = true;
+          if (outcome === "held") unsent ??= { provider: "google-indexing", url: candidate.url };
+          if (outcome === "reserved") reservedUnsent ??= { provider: "google-indexing", url: candidate.url };
+        }
       }
     }
     if (options.ledgerPath && canSend) await writeLedger(options.ledgerPath, ledger);

@@ -4,9 +4,9 @@ import { fileURLToPath } from "node:url";
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { acknowledgementFromJson, acknowledgeDiscoveryOwnership, discoveryRetryAt, runDiscoveryCycle, vacancyDiscoveryVersion } from "../src/lib/discovery.ts";
+import { acknowledgementFromJson, acknowledgeDiscoveryOwnership, discoveryHoldReport, discoveryRetryAt, runDiscoveryCycle, vacancyDiscoveryVersion } from "../src/lib/discovery.ts";
 import { emptyLedger, readLedger } from "../src/lib/discovery-ledger.ts";
-import { DISCOVERY_VERCEL_CONFIG, compareAndSwapDiscoveryState, confirmRemoteLease, establishDiscoveryState, readDiscoveryState } from "../src/lib/discovery-git.ts";
+import { DISCOVERY_VERCEL_CONFIG, compareAndSwapDiscoveryState, confirmRemoteLease, establishDiscoveryState, readDiscoveryState, renewDiscoveryLease } from "../src/lib/discovery-git.ts";
 import { discoveryPageRecords, hashDiscoveryParts, recruitmentDiscoveryParts, sharedDiscoveryChrome } from "../src/lib/discovery-pages.ts";
 import { getVacancies, londonDateString } from "../src/lib/vacancies.ts";
 import { recruitmentPages } from "../src/lib/recruitment-pages.ts";
@@ -103,7 +103,312 @@ function runEntry(work: string, origin: string, extra: Record<string, string>) {
   });
 }
 
+async function proveLeaseRenewal() {
+  const ledger = { ...emptyLedger(), baselined: true };
+  const bare = await mkdtemp(join(tmpdir(), "jld-lease-bare-"));
+  const work = await mkdtemp(join(tmpdir(), "jld-lease-work-"));
+  git(bare, ["init", "--bare"]);
+  git(work, ["init"]);
+  git(work, ["remote", "add", "origin", bare]);
+  const previousRemote = process.env.DISCOVERY_STATE_REMOTE;
+  process.env.DISCOVERY_STATE_REMOTE = "origin";
+  try {
+    establishDiscoveryState(work, ledger);
+    git(work, ["push", "origin", "refs/heads/discovery-state:refs/heads/discovery-state"]);
+    const opened = readDiscoveryState(work);
+    if (!opened) throw new Error("The lease fixture has no ledger.");
+    const claimId = "worker-lease";
+    const shortClaim = { id: claimId, until: new Date(Date.now() + 10_000).toISOString() };
+    const claimed = compareAndSwapDiscoveryState(work, opened.sha, { ledger: opened.state.ledger, claim: shortClaim });
+    if (!claimed.ok) throw new Error("The short lease could not be stored.");
+    git(work, ["push", "origin", "refs/heads/discovery-state:refs/heads/discovery-state"]);
+    if (confirmRemoteLease(work, claimed.sha, claimId, 25_000)) {
+      throw new Error("A lease with less than 25 seconds remaining was accepted.");
+    }
+    const moved = compareAndSwapDiscoveryState(work, claimed.sha, { ledger: opened.state.ledger, claim: shortClaim });
+    if (!moved.ok) throw new Error("The moved-tip fixture could not be stored.");
+    git(work, ["push", "origin", "refs/heads/discovery-state:refs/heads/discovery-state"]);
+    if (renewDiscoveryLease(work, claimed.sha, claimId, 25_000, 60_000, Date.now() + 180_000).ok) {
+      throw new Error("A lease was extended after the branch tip moved.");
+    }
+    if (renewDiscoveryLease(work, moved.sha, claimId, 25_000, 60_000, Date.now() + 10_000).ok) {
+      throw new Error("A lease was extended when the job deadline cannot cover one request.");
+    }
+    if (renewDiscoveryLease(work, moved.sha, "other-worker", 25_000, 60_000, Date.now() + 180_000).ok) {
+      throw new Error("Another claim extended the lease.");
+    }
+    const renewed = renewDiscoveryLease(work, moved.sha, claimId, 25_000, 60_000, Date.now() + 180_000);
+    if (!renewed.ok || !confirmRemoteLease(work, renewed.sha, claimId, 25_000)) {
+      throw new Error("The owner could not extend a short lease.");
+    }
+    const after = readDiscoveryState(work);
+    if (!after || after.sha !== renewed.sha || after.state.claim?.id !== claimId) {
+      throw new Error("The extended lease changed the claim identity.");
+    }
+    if (JSON.stringify(after.state.ledger) !== JSON.stringify(opened.state.ledger)) {
+      throw new Error("Extending the lease changed the ledger.");
+    }
+    const remaining = Date.parse(after.state.claim?.until ?? "") - Date.now();
+    if (remaining < 25_000 || remaining > 90_000) throw new Error("The lease extension was not one short step.");
+    const tree = spawnSync("git", ["ls-tree", "--name-only", renewed.sha], { cwd: work, encoding: "utf8" }).stdout;
+    const config = spawnSync("git", ["show", `${renewed.sha}:vercel.json`], { cwd: work, encoding: "utf8" }).stdout;
+    if (tree !== "state.json\nvercel.json\n" || config !== DISCOVERY_VERCEL_CONFIG) {
+      throw new Error("The lease extension dropped the Vercel exclusion.");
+    }
+    const steady = renewDiscoveryLease(work, renewed.sha, claimId, 25_000, 60_000, Date.now() + 180_000);
+    if (!steady.ok || steady.sha !== renewed.sha) throw new Error("A lease with time remaining was rewritten.");
+    const undated = renewDiscoveryLease(work, renewed.sha, claimId, 25_000, 60_000);
+    if (!undated.ok || undated.sha !== renewed.sha) throw new Error("A current lease was rewritten when the job had no deadline.");
+  } finally {
+    if (previousRemote === undefined) delete process.env.DISCOVERY_STATE_REMOTE;
+    else process.env.DISCOVERY_STATE_REMOTE = previousRemote;
+    await rm(bare, { recursive: true, force: true });
+    await rm(work, { recursive: true, force: true });
+  }
+
+  const live = { status: 200, noindex: false, hasJobPosting: true, canonicalOk: true, robotsBlocked: false, releaseOk: true };
+  const role = (slug: string) => ({
+    slug,
+    status: "open" as const,
+    publishedOn: "2026-11-26",
+    title: "Lease role",
+    location: "Test town",
+    salary: "£30,000",
+    summary: "Synthetic",
+    overview: ["One"],
+    responsibilities: ["Two"],
+    requirements: ["Three"],
+  });
+  const ledgerPath = join(await mkdtemp(join(tmpdir(), "jld-lease-ledger-")), "ledger.json");
+  let ownershipChecks = 0;
+  const sent: string[] = [];
+  const interrupted = await runDiscoveryCycle({
+    vacancies: [role("lease-role-one"), role("lease-role-two")],
+    today: "2026-12-03",
+    ledger: { ...emptyLedger(), baselined: true },
+    ledgerPath,
+    allowSend: true,
+    live: { "/jobs/lease-role-one": live, "/jobs/lease-role-two": live },
+    google: async (request) => {
+      sent.push(String(request.body.url));
+      return { status: 200 };
+    },
+    providers: { google: true, indexNow: false },
+    initialSubmission: "authorised",
+    stillOwner: async () => {
+      ownershipChecks += 1;
+      return ownershipChecks <= 2;
+    },
+    persistBeforeSend: async () => true,
+  });
+  if (sent.length !== 1 || sent[0] !== "https://www.jldrecruit.co.uk/jobs/lease-role-one") {
+    throw new Error("A partial batch sent the wrong vacancy.");
+  }
+  if (!interrupted.held || interrupted.unsent?.url !== "https://www.jldrecruit.co.uk/jobs/lease-role-two") {
+    throw new Error("Stopping before the next notification did not record that URL as unsent.");
+  }
+  if (interrupted.ledger.receipts.some((receipt) => receipt.url.endsWith("lease-role-two"))) {
+    throw new Error("An unsent vacancy was given a receipt.");
+  }
+  if (interrupted.ledger.receipts.filter((receipt) => receipt.outcome === "accepted").length !== 1) {
+    throw new Error("The accepted notification was not kept after the interruption.");
+  }
+  const duplicate = await runDiscoveryCycle({
+    vacancies: [role("lease-role-one"), role("lease-role-two")],
+    today: "2026-12-03",
+    ledger: interrupted.ledger,
+    ledgerPath,
+    allowSend: true,
+    live: { "/jobs/lease-role-one": live, "/jobs/lease-role-two": live },
+    google: async (request) => {
+      if (String(request.body.url).endsWith("lease-role-one")) throw new Error("An accepted URL was sent again.");
+      return { status: 200 };
+    },
+    providers: { google: true, indexNow: false },
+    initialSubmission: "authorised",
+    stillOwner: async () => true,
+    persistBeforeSend: async () => true,
+  });
+  if (duplicate.results.some((result) => result.url.endsWith("lease-role-one"))) {
+    throw new Error("An accepted receipt did not prevent a repeat submission.");
+  }
+  if (!duplicate.results.some((result) => result.url.endsWith("lease-role-two") && result.status === 200)) {
+    throw new Error("The unsent vacancy was not available for a later run.");
+  }
+  const partialReport = discoveryHoldReport(interrupted);
+  if (!partialReport.partial || partialReport.outcome !== "not-attempted" || !partialReport.detail.startsWith("Partial completion:") || partialReport.detail.includes("Nothing was sent")) {
+    throw new Error("A partial batch was described as unsent.");
+  }
+  const noneReport = discoveryHoldReport({ results: [], ledger: emptyLedger() });
+  if (noneReport.partial || noneReport.outcome !== "not-attempted" || !noneReport.detail.includes("Nothing was sent")) {
+    throw new Error("A run that sent nothing did not say so.");
+  }
+  const unknownReport = discoveryHoldReport({
+    results: [{ provider: "google-indexing", url: "https://www.jldrecruit.co.uk/jobs/lease-role-one", status: 200 }],
+    receiptPending: true,
+    ledger: emptyLedger(),
+  });
+  if (unknownReport.outcome !== "unknown" || !unknownReport.detail.includes("returned 200") || !unknownReport.detail.includes("receipt was not persisted")) {
+    throw new Error("An unpersisted provider response was not described as unknown.");
+  }
+  const ambiguousReport = discoveryHoldReport({
+    results: [],
+    reservedUnsent: { provider: "google-indexing", url: "https://www.jldrecruit.co.uk/jobs/lettings-manager-ascot" },
+    ledger: { receipts: [{ provider: "google-indexing", url: "https://www.jldrecruit.co.uk/jobs/lettings-manager-ascot", outcome: "ambiguous" }] },
+  });
+  if (ambiguousReport.outcome !== "unknown" || ambiguousReport.detail.includes("not attempted")) {
+    throw new Error("An ambiguous reservation was described as not attempted.");
+  }
+}
+
+async function proveNotificationBatches() {
+  const bare = await mkdtemp(join(tmpdir(), "jld-batch-bare-"));
+  const work = await mkdtemp(join(tmpdir(), "jld-batch-work-"));
+  git(bare, ["init", "--bare"]);
+  git(work, ["init"]);
+  git(work, ["remote", "add", "origin", bare]);
+  const previousRemote = process.env.DISCOVERY_STATE_REMOTE;
+  process.env.DISCOVERY_STATE_REMOTE = "origin";
+  const live = { status: 200, noindex: false, hasJobPosting: true, canonicalOk: true, robotsBlocked: false, releaseOk: true };
+  const role = (slug: string) => ({
+    slug,
+    status: "open" as const,
+    publishedOn: "2026-11-26",
+    title: "Batch role",
+    location: "Test town",
+    salary: "£30,000",
+    summary: "Synthetic",
+    overview: ["One"],
+    responsibilities: ["Two"],
+    requirements: ["Three"],
+  });
+  const roles = (prefix: string, count: number) => Array.from({ length: count }, (_, index) => role(`${prefix}-${index}`));
+  const liveFor = (vacancies: { slug: string }[]) => Object.fromEntries(vacancies.map((vacancy) => [`/jobs/${vacancy.slug}`, live]));
+  try {
+    establishDiscoveryState(work, { ...emptyLedger(), baselined: true });
+    git(work, ["push", "origin", "refs/heads/discovery-state:refs/heads/discovery-state"]);
+    const opened = readDiscoveryState(work);
+    if (!opened) throw new Error("The batch fixture has no ledger.");
+    const claim = { id: "batch-worker", until: new Date(Date.now() + 20_000).toISOString() };
+    const claimed = compareAndSwapDiscoveryState(work, opened.sha, { ledger: opened.state.ledger, claim });
+    if (!claimed.ok) throw new Error("The batch lease could not be stored.");
+    git(work, ["push", "origin", "refs/heads/discovery-state:refs/heads/discovery-state"]);
+    let stateSha = claimed.sha;
+    const originalUntil = claim.until;
+    const stillOwner = async () => {
+      const renewed = renewDiscoveryLease(work, stateSha, claim.id, 25_000, 60_000, Date.now() + 180_000);
+      if (!renewed.ok) return false;
+      stateSha = renewed.sha;
+      claim.until = renewed.until;
+      return true;
+    };
+    const persistBeforeSend = async (next: ReturnType<typeof emptyLedger>) => {
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      const saved = compareAndSwapDiscoveryState(work, stateSha, { ledger: next, claim });
+      if (!saved.ok) return false;
+      stateSha = saved.sha;
+      git(work, ["push", "origin", "refs/heads/discovery-state:refs/heads/discovery-state"]);
+      return true;
+    };
+    const runBatch = async (
+      vacancies: ReturnType<typeof role>[],
+      providers: { google?: boolean; indexNow?: boolean },
+      transport: (provider: string) => (request: { body: Record<string, unknown> }) => Promise<{ status: number }>,
+    ) => {
+      const calls: string[] = [];
+      const ledgerPath = join(await mkdtemp(join(tmpdir(), "jld-batch-ledger-")), "ledger.json");
+      const current = readDiscoveryState(work);
+      if (!current) throw new Error("The batch ledger disappeared.");
+      const cycle = await runDiscoveryCycle({
+        vacancies,
+        today: "2026-12-03",
+        ledger: current.state.ledger,
+        ledgerPath,
+        allowSend: true,
+        live: liveFor(vacancies),
+        google: providers.google ? async (request) => {
+          calls.push(`google ${String(request.body.url)}`);
+          return transport("google")(request);
+        } : undefined,
+        indexNow: providers.indexNow ? async (request) => {
+          const urls = request.body.urlList;
+          calls.push(`indexnow ${Array.isArray(urls) ? urls.join(",") : ""}`);
+          return transport("indexnow")(request);
+        } : undefined,
+        indexNowKey: "local-proof-key",
+        providers: { google: providers.google === true, indexNow: providers.indexNow === true },
+        initialSubmission: "authorised",
+        stillOwner,
+        persistBeforeSend,
+      });
+      return { cycle, calls };
+    };
+    const googleBatch = await runBatch(roles("batch-google", 20), { google: true }, () => async () => ({ status: 200 }));
+    if (googleBatch.calls.length !== 20 || googleBatch.cycle.held || googleBatch.cycle.results.some((result) => result.status !== 200)) {
+      throw new Error("The Google batch of 20 did not complete.");
+    }
+    const indexBatch = await runBatch(roles("batch-index", 20), { indexNow: true }, () => async () => ({ status: 200 }));
+    if (indexBatch.calls.length !== 20 || indexBatch.cycle.held || indexBatch.calls.some((call) => !call.startsWith("indexnow "))) {
+      throw new Error("The IndexNow batch of 20 did not complete.");
+    }
+    const combined = await runBatch(roles("batch-both", 20), { google: true, indexNow: true }, () => async () => ({ status: 200 }));
+    if (combined.calls.length !== 40 || combined.calls.filter((call) => call.startsWith("google ")).length !== 20 || combined.calls.filter((call) => call.startsWith("indexnow ")).length !== 20) {
+      throw new Error("The combined batch did not send 20 notifications to each provider.");
+    }
+    const finished = readDiscoveryState(work);
+    if (!finished || finished.state.claim?.id !== claim.id || finished.state.claim.until === originalUntil) {
+      throw new Error("The batch did not extend the same lease.");
+    }
+    if (finished.state.ledger.receipts.length !== 80) throw new Error("The batch receipts were not all stored.");
+    const repeated = await runBatch(roles("batch-google", 20), { google: true }, () => async () => {
+      throw new Error("An accepted batch URL was sent again.");
+    });
+    if (repeated.calls.length !== 0) throw new Error("Accepted batch receipts did not prevent a repeat.");
+    const tree = spawnSync("git", ["ls-tree", "--name-only", "refs/heads/discovery-state"], { cwd: work, encoding: "utf8" }).stdout;
+    if (tree !== "state.json\nvercel.json\n") throw new Error("The batch ledger lost the Vercel exclusion.");
+
+    const failedNetwork = await runBatch([role("network-down"), role("network-next")], { google: true }, () => async (request) => {
+      if (String(request.body.url).endsWith("network-down")) throw new Error("network down");
+      return { status: 200 };
+    });
+    const unknownReceipt = failedNetwork.cycle.ledger.receipts.find((receipt) => receipt.url.endsWith("network-down"));
+    if (unknownReceipt?.outcome !== "ambiguous" || failedNetwork.cycle.results.some((result) => result.url.endsWith("network-down") && result.status !== 0)) {
+      throw new Error("A network failure was not stored as an unknown outcome.");
+    }
+    if (!failedNetwork.cycle.results.some((result) => result.url.endsWith("network-next") && result.status === 200)) {
+      throw new Error("A later notification did not continue after a network failure.");
+    }
+    const rejected = await runBatch([role("rejected-role")], { google: true }, () => async () => ({ status: 403 }));
+    if (rejected.cycle.ledger.receipts.find((receipt) => receipt.url.endsWith("rejected-role"))?.outcome !== "rejected") {
+      throw new Error("A rejected provider response was not recorded.");
+    }
+    const ambiguous = await runBatch([role("ambiguous-role")], { indexNow: true }, () => async () => ({ status: 0 }));
+    if (ambiguous.cycle.ledger.receipts.find((receipt) => receipt.url.endsWith("ambiguous-role"))?.outcome !== "ambiguous") {
+      throw new Error("An ambiguous provider response was not recorded.");
+    }
+    const retry = await runBatch([role("network-down"), role("rejected-role"), role("fresh-role")], { google: true }, () => async (request) => {
+      const url = String(request.body.url ?? "");
+      if (url.endsWith("network-down") || url.endsWith("rejected-role")) throw new Error(`A settled receipt was sent again: ${url}`);
+      return { status: 200 };
+    });
+    if (!retry.calls.some((call) => call.includes("fresh-role"))) throw new Error("A vacancy with no receipt was not sent.");
+    const indexRetry = await runBatch([role("ambiguous-role"), role("fresh-index")], { indexNow: true }, () => async (request) => {
+      const url = String(Array.isArray(request.body.urlList) ? request.body.urlList[0] : "");
+      if (url.endsWith("ambiguous-role")) throw new Error("An ambiguous IndexNow receipt was sent again.");
+      return { status: 200 };
+    });
+    if (!indexRetry.calls.some((call) => call.includes("fresh-index"))) throw new Error("A new IndexNow URL was not sent.");
+  } finally {
+    if (previousRemote === undefined) delete process.env.DISCOVERY_STATE_REMOTE;
+    else process.env.DISCOVERY_STATE_REMOTE = previousRemote;
+    await rm(bare, { recursive: true, force: true });
+    await rm(work, { recursive: true, force: true });
+  }
+}
+
 export async function proveDiscoveryEntry() {
+  await proveLeaseRenewal();
+  await proveNotificationBatches();
   const workflow = await readFile(join(root, ".github/workflows/search-notifications.yml"), "utf8");
   const workflowRequirements = [
     "google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093",
