@@ -675,6 +675,39 @@ export async function fetchCanonicalLive(path: string, fetchImpl: typeof fetch =
   };
 }
 
+/** Wording for a run that finished or stopped at its processing budget. A budget stop stays available for a later run. */
+export function discoveryCompletionReport(cycle: {
+  results: { provider: string; url: string; status: number }[];
+  budgetDeferred?: { provider: string; url: string }[];
+}) {
+  const accepted = cycle.results.filter((result) => result.status >= 200 && result.status < 300 && result.status !== 202);
+  const unknown = cycle.results.filter((result) => result.status === 0);
+  const notAttempted = cycle.budgetDeferred ?? [];
+  const label = (item: { provider: string; url: string }) => `${item.provider} ${item.url}`;
+  const acceptedText = `${accepted.length} notification${accepted.length === 1 ? "" : "s"} accepted${accepted.length ? `: ${accepted.map(label).join(", ")}` : ""}`;
+  const outstandingText = notAttempted.length
+    ? `${notAttempted.length} outstanding notification${notAttempted.length === 1 ? "" : "s"} ${notAttempted.length === 1 ? "was" : "were"} not attempted: ${notAttempted.map(label).join(", ")}`
+    : "No outstanding notifications.";
+  const unknownText = unknown.length
+    ? `${unknown.length} ambiguous or unknown response${unknown.length === 1 ? "" : "s"} require investigation: ${unknown.map(label).join(", ")}`
+    : "No ambiguous or unknown responses.";
+  const partial = notAttempted.length > 0;
+  const detail = partial
+    ? `Partial completion due to the processing budget. The batch is incomplete. ${acceptedText}. ${outstandingText}. ${unknownText}`
+    : unknown.length
+      ? `Processing finished. ${acceptedText}. ${outstandingText} ${unknownText}`
+      : `Complete processing. ${acceptedText}. ${outstandingText} ${unknownText}`;
+  return {
+    completion: partial ? "partial" as const : unknown.length ? "investigation" as const : "complete" as const,
+    reason: partial ? "processing-budget" as const : null,
+    accepted: accepted.map(label),
+    outstanding: notAttempted.map(label),
+    unknown: unknown.map(label),
+    notAttempted: notAttempted.map(label),
+    detail,
+  };
+}
+
 /** Wording for a run that stopped while holding the lease. Accepted work is never described as unsent. */
 export function discoveryHoldReport(cycle: {
   results: { provider: string; url: string; status: number }[];
@@ -845,6 +878,7 @@ export async function runDiscoveryCycle(options: {
   if (cursor) ledger = { ...ledger, cursor };
   const owned = async () => !options.stillOwner || (await options.stillOwner());
   let held = false;
+  const budgetDeferred: { provider: "indexnow" | "google-indexing"; url: string }[] = [];
   let unsent: { provider: "indexnow" | "google-indexing"; url: string } | null = null;
   let reservedUnsent: { provider: "indexnow" | "google-indexing"; url: string } | null = null;
   let failedAfterSend = false;
@@ -857,7 +891,8 @@ export async function runDiscoveryCycle(options: {
     request: DiscoverySendRequest,
     transport: DiscoveryTransport
   ) {
-    if (!withinBudget() || !version) return "deferred" as const;
+    if (!version) return "skipped" as const;
+    if (!withinBudget()) return "deferred" as const;
     if (!(await owned())) return "held" as const;
     const beforeReservation = ledger;
     const reserved = rememberReceipt(ledger, {
@@ -1014,6 +1049,7 @@ export async function runDiscoveryCycle(options: {
           options.indexNow
         );
         indexNowSent += 1;
+        if (outcome === "deferred") budgetDeferred.push({ provider: "indexnow", url: candidate.url });
         if (outcome === "held" || outcome === "reserved" || outcome === "unpersisted") {
           held = true;
           if (outcome === "held") unsent ??= { provider: "indexnow", url: candidate.url };
@@ -1035,6 +1071,7 @@ export async function runDiscoveryCycle(options: {
           options.google
         );
         googleSent += 1;
+        if (outcome === "deferred") budgetDeferred.push({ provider: "google-indexing", url: candidate.url });
         if (outcome === "held" || outcome === "reserved" || outcome === "unpersisted") {
           held = true;
           if (outcome === "held") unsent ??= { provider: "google-indexing", url: candidate.url };
@@ -1055,6 +1092,7 @@ export async function runDiscoveryCycle(options: {
       ownershipPending: ledger.receipts.filter((receipt) => receipt.outcome === "ownership-pending").map((receipt) => receipt.url),
       unsent,
       reservedUnsent,
+      budgetDeferred,
       receiptPending: failedAfterSend,
     };
   }
@@ -1077,6 +1115,7 @@ export async function runDiscoveryCycle(options: {
       },
       options.indexNow!
     );
+    if (outcome === "deferred") budgetDeferred.push({ provider: "indexnow", url });
     if (outcome === "held" || outcome === "reserved" || outcome === "unpersisted") {
       held = true;
       if (outcome === "held") unsent ??= { provider: "indexnow", url };
@@ -1102,6 +1141,7 @@ export async function runDiscoveryCycle(options: {
         },
         options.google
       );
+      if (outcome === "deferred") budgetDeferred.push({ provider: "google-indexing", url: operation.url });
       if (outcome === "held" || outcome === "reserved" || outcome === "unpersisted") {
         held = true;
         if (outcome === "held") unsent ??= { provider: "google-indexing", url: operation.url };
@@ -1125,6 +1165,7 @@ export async function runDiscoveryCycle(options: {
       receiptPending,
       unsent,
       reservedUnsent,
+      budgetDeferred,
       ownershipPending: ledger.receipts.filter((receipt) => receipt.outcome === "ownership-pending").map((receipt) => receipt.url),
     };
   }
@@ -1183,6 +1224,7 @@ export async function runDiscoveryCycle(options: {
     sent: results.length > 0 && results.every((result) => result.status >= 200 && result.status < 300 && result.status !== 202),
     baselined: ledger.baselined,
     ownershipPending: ledger.receipts.filter((receipt) => receipt.outcome === "ownership-pending").map((receipt) => receipt.url),
+    budgetDeferred,
   };
 }
 

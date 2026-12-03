@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { getVacancies, londonDateString } from "../src/lib/vacancies.ts";
 import { writeLedger } from "../src/lib/discovery-ledger.ts";
-import { acknowledgementFromJson, createGoogleIndexingTransport, createIndexNowTransport, discoveryHoldReport, fetchCanonicalLive, googleAccessTokenFromServiceAccount, googleIndexingEnabled, indexNowEnabled, runDiscoveryCycle } from "../src/lib/discovery.ts";
+import { acknowledgementFromJson, createGoogleIndexingTransport, createIndexNowTransport, discoveryCompletionReport, discoveryHoldReport, fetchCanonicalLive, googleAccessTokenFromServiceAccount, googleIndexingEnabled, indexNowEnabled, runDiscoveryCycle } from "../src/lib/discovery.ts";
 import { discoveryPageRecords } from "../src/lib/discovery-pages.ts";
 import {
   compareAndSwapDiscoveryState,
@@ -313,8 +313,8 @@ try {
   const shared = saved.ok ? publishSharedState(stateSha) : "failed" as const;
   const accepted = cycle.results.filter((result) => result.status >= 200 && result.status < 300 && result.status !== 202);
   const failed = cycle.results.filter((result) => result.status === 401 || result.status === 403);
-  const unknown = cycle.results.filter((result) => result.status === 0);
   const pending = cycle.results.filter((result) => result.status === 202 || result.status === 429 || result.status >= 500);
+  const completion = discoveryCompletionReport(cycle);
   console.log(JSON.stringify({
     baselined: cycle.baselined,
     planned: cycle.plan.indexNow.urlList.length,
@@ -324,9 +324,13 @@ try {
     persisted: shared === "shared",
     shared,
     googleUnavailable,
+    completion: completion.completion,
+    reason: completion.reason,
     accepted: accepted.map((result) => `${result.provider} ${result.url}`),
     failed: failed.map((result) => `${result.provider} ${result.url}`),
-    unknown: unknown.map((result) => `${result.provider} ${result.url}`),
+    unknown: completion.unknown,
+    outstanding: completion.outstanding,
+    notAttempted: completion.notAttempted,
     pending: pending.map((result) => `${result.provider} ${result.url}`),
     unsent: googleUnavailable ? cycle.plan.indexingApi.map((operation) => `google-indexing ${operation.url}`) : [],
     ownershipPending: cycle.ownershipPending ?? [],
@@ -335,6 +339,7 @@ try {
     initialEligible: ("preview" in cycle ? cycle.preview ?? [] : []).filter((candidate) => candidate.eligible).map((candidate) => candidate.path),
     initialExcluded: ("preview" in cycle ? cycle.preview ?? [] : []).filter((candidate) => !candidate.eligible).map((candidate) => `${candidate.path} ${candidate.reason}`),
   }));
+  console.log(completion.detail);
   if (initialSubmission) {
     console.log("Provider acceptance is not indexing. A preview sends nothing. An authorised initial submission is limited to 20 URLs for each enabled provider.");
   }
