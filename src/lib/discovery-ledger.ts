@@ -12,12 +12,20 @@ export type DiscoveryReceipt = {
   receivedAt: string;
 };
 
+export type ProviderObligation = {
+  provider: "indexnow" | "google-indexing";
+  version: string;
+  action: "updated" | "deleted";
+};
+
 export type VacancySnapshot = {
   slug: string;
   path: string;
   version: string;
   state: "open" | "closed";
   generation: number;
+  /** A provider that was off still owes this exact event after the other provider finished. */
+  owed?: ProviderObligation[];
 };
 
 export type PageSnapshot = {
@@ -34,6 +42,8 @@ export type DiscoveryLedger = {
   pages: PageSnapshot[];
   /** The last URL selected for a live check, so a later run starts after it. */
   cursor?: string;
+  /** The last vacancy considered by an initial submission, so a later run continues. */
+  initialCursor?: string;
 };
 
 export function emptyLedger(): DiscoveryLedger {
@@ -81,10 +91,15 @@ export async function readLedger(filePath: string): Promise<DiscoveryLedger> {
         ? parsed.receipts.map((receipt) => ({ ...receipt, outcome: receipt.outcome ?? "accepted" }))
         : [],
       vacancies: Array.isArray(parsed.vacancies)
-        ? parsed.vacancies.map((vacancy) => ({ ...vacancy, generation: vacancy.generation ?? 0 }))
+        ? parsed.vacancies.map((vacancy) => ({
+            ...vacancy,
+            generation: vacancy.generation ?? 0,
+            ...(Array.isArray(vacancy.owed) ? { owed: vacancy.owed } : {}),
+          }))
         : [],
       pages: Array.isArray(parsed.pages) ? parsed.pages : [],
       ...(typeof parsed.cursor === "string" ? { cursor: parsed.cursor } : {}),
+      ...(typeof parsed.initialCursor === "string" ? { initialCursor: parsed.initialCursor } : {}),
     };
   } catch (error) {
     if (error && typeof error === "object" && "code" in error && error.code === "ENOENT") {

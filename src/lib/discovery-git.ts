@@ -113,6 +113,13 @@ export function establishDiscoveryState(repo: string, ledger: DiscoveryLedger) {
   return sha;
 }
 
+/** First publication of a branch that the remote does not have yet. */
+export function publishNewDiscoveryState(repo: string) {
+  const remote = process.env.DISCOVERY_STATE_REMOTE?.trim() || "origin";
+  const pushed = git(repo, ["push", remote, "refs/heads/discovery-state:refs/heads/discovery-state"]);
+  return pushed.status === 0;
+}
+
 /** Only one writer can move the branch from expectedSha to the new commit. */
 export function compareAndSwapDiscoveryState(repo: string, expectedSha: string, state: DiscoveryGitState) {
   const sha = writeCommit(repo, state, expectedSha);

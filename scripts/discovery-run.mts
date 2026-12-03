@@ -4,23 +4,16 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { getVacancies, londonDateString } from "../src/lib/vacancies.ts";
 import { writeLedger } from "../src/lib/discovery-ledger.ts";
-import { acknowledgementFromJson } from "../src/lib/discovery.ts";
+import { acknowledgementFromJson, createGoogleIndexingTransport, createIndexNowTransport, fetchCanonicalLive, googleAccessTokenFromServiceAccount, googleIndexingEnabled, indexNowEnabled, runDiscoveryCycle } from "../src/lib/discovery.ts";
 import { discoveryPageRecords } from "../src/lib/discovery-pages.ts";
 import {
   compareAndSwapDiscoveryState,
   confirmRemoteLease,
+  establishDiscoveryState,
+  publishNewDiscoveryState,
   pushDiscoveryState,
   readDiscoveryState,
 } from "../src/lib/discovery-git.ts";
-import {
-  createGoogleIndexingTransport,
-  createIndexNowTransport,
-  fetchCanonicalLive,
-  googleAccessTokenFromServiceAccount,
-  googleIndexingEnabled,
-  indexNowEnabled,
-  runDiscoveryCycle,
-} from "../src/lib/discovery.ts";
 
 const startedAt = Date.now();
 const repo = process.env.DISCOVERY_STATE_REPO?.trim();
@@ -30,9 +23,130 @@ if (!repo) {
 }
 
 const expectedRelease = process.env.DISCOVERY_EXPECTED_RELEASE?.trim() ?? "";
+const operation = process.env.DISCOVERY_OPERATION?.trim() || "reconcile";
+if (!["reconcile", "establish", "inspect", "recover"].includes(operation)) {
+  console.log("The discovery operation was not recognised. Nothing was sent.");
+  process.exit(1);
+}
 if (!/^[0-9a-f]{40}$/.test(expectedRelease)) {
   console.log("The serving release was not named. Nothing was sent.");
   process.exit(1);
+}
+
+function publishSharedState(expectedSha: string) {
+  if (process.env.DISCOVERY_PUBLISH === "local") return "local" as const;
+  return pushDiscoveryState(repo!, expectedSha) ? "shared" as const : "failed" as const;
+}
+
+function recoveryJson() {
+  const explicit = process.env.DISCOVERY_ACKNOWLEDGE?.trim();
+  if (explicit) return explicit;
+  return JSON.stringify({
+    action: process.env.DISCOVERY_RECOVER_ACTION?.trim(),
+    provider: process.env.DISCOVERY_RECOVER_PROVIDER?.trim(),
+    url: process.env.DISCOVERY_RECOVER_URL?.trim(),
+    version: process.env.DISCOVERY_RECOVER_VERSION?.trim(),
+  });
+}
+
+if (operation === "establish") {
+  if (process.env.DISCOVERY_PUBLISH !== "local") {
+    const home = await fetchCanonicalLive("/");
+    if (home.status !== 200 || home.releaseOk !== true || home.canonicalOk !== true) {
+      console.log("The serving release did not match this checkout. Nothing was established and nothing was sent.");
+      process.exit(1);
+    }
+  }
+  if (readDiscoveryState(repo)) {
+    console.log("Discovery state already exists. Nothing was sent.");
+    process.exit(0);
+  }
+  const established = await runDiscoveryCycle({
+    vacancies: getVacancies(),
+    today: londonDateString(),
+    establish: true,
+    allowSend: false,
+    pages: discoveryPageRecords(),
+  });
+  const sha = establishDiscoveryState(repo, established.ledger);
+  const shared = process.env.DISCOVERY_PUBLISH === "local"
+    ? "local" as const
+    : publishNewDiscoveryState(repo) ? "shared" as const : "failed" as const;
+  console.log(JSON.stringify({
+    operation: "establish",
+    sent: false,
+    baselined: established.ledger.baselined,
+    vacancies: established.ledger.vacancies.length,
+    pages: established.ledger.pages.length,
+    sha,
+    shared,
+  }));
+  process.exit(shared === "failed" ? 1 : 0);
+}
+
+if (operation === "inspect") {
+  const current = readDiscoveryState(repo);
+  if (!current) {
+    console.log("Discovery state is missing. Nothing was sent.");
+    process.exit(1);
+  }
+  console.log(JSON.stringify({
+    operation: "inspect",
+    sent: false,
+    vacancies: current.state.ledger.vacancies.length,
+    cursor: current.state.ledger.cursor ?? null,
+    initialCursor: current.state.ledger.initialCursor ?? null,
+    owed: current.state.ledger.vacancies.flatMap((vacancy) => (vacancy.owed ?? []).map((obligation) => ({
+      path: vacancy.path,
+      provider: obligation.provider,
+      version: obligation.version,
+      action: obligation.action,
+    }))),
+    receipts: current.state.ledger.receipts.map((receipt) => ({
+      provider: receipt.provider,
+      url: receipt.url,
+      version: receipt.version,
+      type: receipt.type,
+      status: receipt.status,
+      outcome: receipt.outcome,
+      nextAttemptAt: receipt.nextAttemptAt ?? null,
+    })),
+  }));
+  process.exit(0);
+}
+
+if (operation === "recover") {
+  const current = readDiscoveryState(repo);
+  if (!current) {
+    console.log("Discovery state is missing. Nothing was sent.");
+    process.exit(1);
+  }
+  const now = new Date();
+  if (current.state.claim && current.state.claim.until > now.toISOString()) {
+    console.log("Another discovery run holds the state claim. Nothing was changed.");
+    process.exit(1);
+  }
+  let recovered;
+  try {
+    recovered = acknowledgementFromJson(current.state.ledger, recoveryJson());
+  } catch (error) {
+    console.log(error instanceof Error ? error.message : "The receipt recovery could not be read.");
+    console.log("Nothing was sent.");
+    process.exit(1);
+  }
+  const saved = compareAndSwapDiscoveryState(repo, current.sha, { ledger: recovered, claim: null });
+  if (!saved.ok) {
+    console.log("Another discovery run updated the state first. Nothing was sent.");
+    process.exit(1);
+  }
+  const shared = publishSharedState(current.sha);
+  console.log(JSON.stringify({
+    operation: "recover",
+    sent: false,
+    receipts: recovered.receipts.length,
+    shared,
+  }));
+  process.exit(shared === "failed" ? 1 : 0);
 }
 
 if (process.env.DISCOVERY_PUBLISH !== "local") {
@@ -97,11 +211,6 @@ if (!claimed.ok) {
   process.exit(1);
 }
 let stateSha = claimed.sha;
-
-function publishSharedState(expectedSha: string) {
-  if (process.env.DISCOVERY_PUBLISH === "local") return "local" as const;
-  return pushDiscoveryState(repo!, expectedSha) ? "shared" as const : "failed" as const;
-}
 
 if (publishSharedState(current.sha) === "failed") {
   console.log("The shared state did not accept the claim. Nothing was sent.");
@@ -209,7 +318,7 @@ try {
     process.exit(1);
   }
   if (cycle.results.some((result) => result.status === 401 || result.status === 403)) {
-    console.log("A provider refused authorisation. The refusal was stored and will not be repeated for that version.");
+    console.log("A provider refused authorisation. That receipt stays rejected until one retry is authorised for it. Accepted receipts were kept.");
     process.exit(1);
   }
 } finally {

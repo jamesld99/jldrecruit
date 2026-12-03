@@ -18,6 +18,34 @@ on:
           - "off"
           - "preview"
           - "authorised"
+      operation:
+        description: "reconcile, establish, inspect, or recover. Scheduled runs reconcile. Establish, inspect and recover make no provider call."
+        type: choice
+        default: "reconcile"
+        options:
+          - "reconcile"
+          - "establish"
+          - "inspect"
+          - "recover"
+      receipt_action:
+        description: "accept or retry. Used only when operation is recover. Accept records one investigated receipt. Retry authorises one later send."
+        type: choice
+        default: "accept"
+        options:
+          - "accept"
+          - "retry"
+      receipt_provider:
+        description: "indexnow or google-indexing. Used only when operation is recover."
+        type: string
+        default: ""
+      receipt_url:
+        description: "The canonical URL of the one receipt to recover."
+        type: string
+        default: ""
+      receipt_version:
+        description: "The version stored on that receipt."
+        type: string
+        default: ""
 
 concurrency:
   group: discovery-reconcile
@@ -55,8 +83,19 @@ jobs:
           else
             exit "$status"
           fi
+      - name: Leave an existing ledger unchanged
+        if: github.event_name == 'workflow_dispatch' && inputs.operation == 'establish' && steps.state.outputs.present == 'true'
+        run: echo "Discovery state already exists. Nothing was sent."
+      - name: Establish the notification ledger
+        if: github.event_name == 'workflow_dispatch' && inputs.operation == 'establish' && steps.state.outputs.present != 'true'
+        run: node --experimental-strip-types --import ./scripts/alias-register.mjs ./scripts/discovery-run.mts
+        env:
+          DISCOVERY_STATE_REPO: ${{ github.workspace }}
+          DISCOVERY_STATE_REMOTE: origin
+          DISCOVERY_EXPECTED_RELEASE: ${{ github.sha }}
+          DISCOVERY_OPERATION: establish
       - name: Reconcile against the fetched state
-        if: steps.state.outputs.present == 'true'
+        if: steps.state.outputs.present == 'true' && (github.event_name != 'workflow_dispatch' || inputs.operation != 'establish')
         run: node --experimental-strip-types --import ./scripts/alias-register.mjs ./scripts/discovery-run.mts
         env:
           DISCOVERY_STATE_REPO: ${{ github.workspace }}
@@ -68,3 +107,8 @@ jobs:
           GOOGLE_INDEXING_ACCESS_TOKEN: ${{ secrets.GOOGLE_INDEXING_ACCESS_TOKEN }}
           GOOGLE_INDEXING_SERVICE_ACCOUNT: ${{ secrets.GOOGLE_INDEXING_SERVICE_ACCOUNT }}
           DISCOVERY_INITIAL_SUBMISSION: ${{ github.event_name == 'workflow_dispatch' && inputs.initial_submission || 'off' }}
+          DISCOVERY_OPERATION: ${{ github.event_name == 'workflow_dispatch' && inputs.operation || 'reconcile' }}
+          DISCOVERY_RECOVER_ACTION: ${{ github.event_name == 'workflow_dispatch' && inputs.receipt_action || '' }}
+          DISCOVERY_RECOVER_PROVIDER: ${{ github.event_name == 'workflow_dispatch' && inputs.receipt_provider || '' }}
+          DISCOVERY_RECOVER_URL: ${{ github.event_name == 'workflow_dispatch' && inputs.receipt_url || '' }}
+          DISCOVERY_RECOVER_VERSION: ${{ github.event_name == 'workflow_dispatch' && inputs.receipt_version || '' }}

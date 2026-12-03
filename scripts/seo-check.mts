@@ -6,8 +6,9 @@ import { parseSalaryRange, getJobPostingSchema, outwardPostcode } from "../src/l
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { clearDiscoveryMemory, createGoogleIndexingTransport, createIndexNowTransport, deliverDiscovery, discoveryRecordForExpiry, dispatchDiscovery, googleAccessTokenFromServiceAccount, googleIndexingEnabled, indexingOperation, indexNowBody, indexNowEnabled, parseLiveDocument, planDiscovery, reconcileReceipts, recordsFromVacancies, rollbackReceipts, runDiscoveryCycle, shouldRetryDiscoveryStatus, vacancyDiscoveryVersion, initialSubmissionCandidates } from "../src/lib/discovery.ts";
-import { emptyLedger, readLedger } from "../src/lib/discovery-ledger.ts";
+import { clearDiscoveryMemory, createGoogleIndexingTransport, createIndexNowTransport, deliverDiscovery, discoveryRecordForExpiry, dispatchDiscovery, googleAccessTokenFromServiceAccount, googleIndexingEnabled, indexingOperation, indexNowBody, indexNowEnabled, initialSubmissionVersion, parseLiveDocument, planDiscovery, reconcileReceipts, recordsFromVacancies, recoverDiscoveryReceipt, rollbackReceipts, runDiscoveryCycle, shouldRetryDiscoveryStatus, vacancyDiscoveryVersion, initialSubmissionCandidates } from "../src/lib/discovery.ts";
+import { createMetadata } from "../src/lib/metadata.ts";
+import { emptyLedger, readLedger, writeLedger } from "../src/lib/discovery-ledger.ts";
 import { compareAndSwapDiscoveryState, establishDiscoveryState, readDiscoveryState } from "../src/lib/discovery-git.ts";
 import { closingOnForEarlyClose, closingOnForReopenedVacancy, reviewDueOn, suggestedClosingOn } from "../src/lib/vacancy-lifecycle.ts";
 import { isEnquiryMockTransport, isHostingVariable, localDevelopmentAuthorised, localQaAuthorised, localRequestAuthority, localRequestAuthorityValues, loopbackListenerConfirmed, recordListeningAddress, resetListeningAddresses, reviewFixtureEnabled, reviewsFetchEnabled, setFixtureAuthorityForTests } from "../src/lib/enquiry.ts";
@@ -946,11 +947,13 @@ try {
   });
   const backlogRoles = Array.from({ length: 21 }, (_, index) => backlogRole(`regression-initial-role-${index}`));
   const excludedRoles = [backlogRole("synthetic-expiry-fixture"), backlogRole("regression-closed-role", "closed")];
+  const releasedLive = { ...liveJob, releaseOk: true };
   const backlogLive = Object.fromEntries([
-    ...backlogRoles.map((role) => [`/jobs/${role.slug}`, liveJob]),
-    ["/jobs/synthetic-expiry-fixture", liveJob],
+    ...backlogRoles.map((role) => [`/jobs/${role.slug}`, releasedLive]),
+    ["/jobs/synthetic-expiry-fixture", releasedLive],
     ["/jobs/regression-closed-role", liveClosed],
-    ["/jobs/regression-hidden-role", { ...liveJob, noindex: true, hasJobPosting: false }],
+    ["/jobs/regression-hidden-role", { ...releasedLive, noindex: true, hasJobPosting: false }],
+    ["/jobs/regression-wrong-release", { ...releasedLive, releaseOk: false }],
   ]);
   const hiddenRole = backlogRole("regression-hidden-role");
   let backlogCalls = 0;
@@ -972,7 +975,7 @@ try {
   });
   if (backlogCalls !== 0) throw new Error("The baseline submitted the existing vacancy backlog");
   const preview = await runDiscoveryCycle({
-    vacancies: [...backlogRoles, ...excludedRoles, hiddenRole, backlogRoles[0]],
+    vacancies: [...backlogRoles, ...excludedRoles, hiddenRole, backlogRoles[0], backlogRole("regression-wrong-release")],
     today: "2026-12-03",
     ledgerPath: backlogPath,
     allowSend: true,
@@ -999,6 +1002,15 @@ try {
   }
   if (previewRows.filter((candidate) => candidate.path === "/jobs/regression-initial-role-0" && candidate.eligible).length !== 1) {
     throw new Error("A duplicate vacancy was submitted twice");
+  }
+  if (previewRows.some((candidate) => candidate.path === "/jobs/regression-wrong-release" && candidate.eligible)) {
+    throw new Error("A vacancy from an unexpected release was eligible for submission");
+  }
+  if (indexingOperation(
+    { path: "/jobs/regression-wrong-release", kind: "job", action: "updated", version: "updated-1-unexpected" },
+    { ...releasedLive, releaseOk: false }
+  ) !== null) {
+    throw new Error("An ordinary notification accepted an unexpected release");
   }
   const firstSubmission = await runDiscoveryCycle({
     vacancies: [...backlogRoles, ...excludedRoles, hiddenRole],
@@ -1032,6 +1044,9 @@ try {
   if (backlogCalls !== 42 || secondSubmission.results.length !== 2) {
     throw new Error("The initial submission repeated a stored URL or dropped the remainder");
   }
+  if (secondSubmission.results.some((result) => !result.url.endsWith("/jobs/regression-initial-role-20"))) {
+    throw new Error("A later vacancy stayed behind the URLs that were already processed");
+  }
   const onlyIndexNow = await runDiscoveryCycle({
     vacancies: backlogRoles,
     today: "2026-12-03",
@@ -1047,6 +1062,347 @@ try {
   });
   if (onlyIndexNow.results.some((result) => result.provider === "google-indexing") || backlogCalls !== 42) {
     throw new Error("A disabled Google provider was still called");
+  }
+
+  const pacedDirectory = await mkdtemp(join(tmpdir(), "jld-paced-"));
+  const pacedPath = join(pacedDirectory, "ledger.json");
+  const pacedRoles = [0, 1, 2].map((index) => backlogRole(`regression-paced-${index}`));
+  let pacedFetches: string[] = [];
+  const pacedFetch = async (path: string) => {
+    pacedFetches.push(path);
+    return releasedLive;
+  };
+  await runDiscoveryCycle({
+    vacancies: pacedRoles,
+    today: "2026-12-03",
+    ledgerPath: pacedPath,
+    establish: true,
+    allowSend: true,
+    indexNowKey: "local-proof-key",
+    sleep: async () => {},
+  });
+  const blockedBudget = await runDiscoveryCycle({
+    vacancies: pacedRoles,
+    today: "2026-12-03",
+    ledgerPath: pacedPath,
+    allowSend: true,
+    initialSubmission: "preview",
+    initialCheckCap: 1,
+    budgetMs: 0,
+    fetchLive: pacedFetch,
+    indexNow: async () => { backlogCalls += 1; return { status: 200 }; },
+    google: async () => { backlogCalls += 1; return { status: 200 }; },
+    indexNowKey: "local-proof-key",
+    providers: { indexNow: true, google: true },
+    sleep: async () => {},
+  });
+  if (pacedFetches.length !== 0 || blockedBudget.attempted !== 0 || backlogCalls !== 42) {
+    throw new Error("A preview with no remaining time fetched or sent");
+  }
+  await runDiscoveryCycle({
+    vacancies: pacedRoles,
+    today: "2026-12-03",
+    ledgerPath: pacedPath,
+    allowSend: true,
+    initialSubmission: "preview",
+    initialCheckCap: 1,
+    fetchLive: pacedFetch,
+    indexNow: async () => { backlogCalls += 1; return { status: 200 }; },
+    google: async () => { backlogCalls += 1; return { status: 200 }; },
+    indexNowKey: "local-proof-key",
+    providers: { indexNow: true, google: true },
+    sleep: async () => {},
+  });
+  await runDiscoveryCycle({
+    vacancies: pacedRoles,
+    today: "2026-12-03",
+    ledgerPath: pacedPath,
+    allowSend: true,
+    initialSubmission: "preview",
+    initialCheckCap: 1,
+    fetchLive: pacedFetch,
+    indexNow: async () => { backlogCalls += 1; return { status: 200 }; },
+    google: async () => { backlogCalls += 1; return { status: 200 }; },
+    indexNowKey: "local-proof-key",
+    providers: { indexNow: true, google: true },
+    sleep: async () => {},
+  });
+  if (pacedFetches.join(" ") !== "/jobs/regression-paced-0 /jobs/regression-paced-1" || backlogCalls !== 42) {
+    throw new Error(`Later vacancies were not reached after a partial check: ${pacedFetches.join(" ")}`);
+  }
+  const pacedVersion = initialSubmissionVersion(pacedRoles[0]);
+  const pacedUrl = "https://www.jldrecruit.co.uk/jobs/regression-paced-0";
+  const pacedLedger = await readLedger(pacedPath);
+  await writeLedger(pacedPath, {
+    ...pacedLedger,
+    initialCursor: undefined,
+    receipts: [
+      ...pacedLedger.receipts,
+      { provider: "indexnow", url: pacedUrl, type: "indexnow", version: pacedVersion, status: 200, outcome: "accepted", receivedAt: "2026-12-03T00:00:00.000Z" },
+      { provider: "google-indexing", url: pacedUrl, type: "URL_UPDATED", version: pacedVersion, status: 200, outcome: "accepted", receivedAt: "2026-12-03T00:00:00.000Z" },
+    ],
+  });
+  pacedFetches = [];
+  await runDiscoveryCycle({
+    vacancies: pacedRoles,
+    today: "2026-12-03",
+    ledgerPath: pacedPath,
+    allowSend: true,
+    initialSubmission: "preview",
+    initialCheckCap: 1,
+    fetchLive: pacedFetch,
+    indexNow: async () => { backlogCalls += 1; return { status: 200 }; },
+    google: async () => { backlogCalls += 1; return { status: 200 }; },
+    indexNowKey: "local-proof-key",
+    providers: { indexNow: true, google: true },
+    sleep: async () => {},
+  });
+  if (pacedFetches.join(" ") !== "/jobs/regression-paced-1" || backlogCalls !== 42) {
+    throw new Error("An already processed URL used the live-check budget");
+  }
+
+  const providerDirectory = await mkdtemp(join(tmpdir(), "jld-provider-"));
+  const providerPath = join(providerDirectory, "ledger.json");
+  const heldRole = backlogRole("regression-provider-role");
+  const addedRole = backlogRole("regression-provider-added");
+  const owedCalls: string[] = [];
+  const providerTransport = async (request: { service: string; version: string }) => {
+    owedCalls.push(`${request.service} ${request.version}`);
+    return { status: 200 };
+  };
+  await runDiscoveryCycle({
+    vacancies: [heldRole],
+    today: "2026-12-03",
+    ledgerPath: providerPath,
+    establish: true,
+    allowSend: true,
+    indexNowKey: "local-proof-key",
+    sleep: async () => {},
+  });
+  const providerLive = {
+    "/jobs/regression-provider-role": releasedLive,
+    "/jobs/regression-provider-added": releasedLive,
+  };
+  await runDiscoveryCycle({
+    vacancies: [heldRole, addedRole],
+    today: "2026-12-03",
+    ledgerPath: providerPath,
+    allowSend: true,
+    live: providerLive,
+    indexNow: providerTransport,
+    google: providerTransport,
+    indexNowKey: "local-proof-key",
+    providers: { indexNow: true, google: false },
+    sleep: async () => {},
+  });
+  const afterPublish = await readLedger(providerPath);
+  const publishOwed = afterPublish.vacancies.find((vacancy) => vacancy.slug === addedRole.slug)?.owed ?? [];
+  if (owedCalls.length !== 1 || !owedCalls[0].startsWith("indexnow ") || !publishOwed.some((item) => item.provider === "google-indexing" && item.action === "updated")) {
+    throw new Error("Disabling Google dropped the publication instead of keeping it owed");
+  }
+  await runDiscoveryCycle({
+    vacancies: [heldRole, addedRole],
+    today: "2026-12-03",
+    ledgerPath: providerPath,
+    allowSend: true,
+    live: providerLive,
+    indexNow: providerTransport,
+    google: providerTransport,
+    indexNowKey: "local-proof-key",
+    providers: { indexNow: false, google: false },
+    sleep: async () => {},
+  });
+  const whileDisabled = await readLedger(providerPath);
+  if (owedCalls.length !== 1 || !(whileDisabled.vacancies.find((vacancy) => vacancy.slug === addedRole.slug)?.owed ?? []).some((item) => item.provider === "google-indexing")) {
+    throw new Error("A later run while Google stayed off discarded the owed publication");
+  }
+  owedCalls.length = 0;
+  await runDiscoveryCycle({
+    vacancies: [heldRole, addedRole],
+    today: "2026-12-03",
+    ledgerPath: providerPath,
+    allowSend: true,
+    live: providerLive,
+    indexNow: providerTransport,
+    google: providerTransport,
+    indexNowKey: "local-proof-key",
+    providers: { indexNow: false, google: true },
+    sleep: async () => {},
+  });
+  if (owedCalls.length !== 1 || !owedCalls[0].startsWith("google-indexing ")) {
+    throw new Error("Re-enabling Google did not send the stored publication");
+  }
+  const changedRole = { ...heldRole, overview: ["A changed duty."] };
+  owedCalls.length = 0;
+  await runDiscoveryCycle({
+    vacancies: [changedRole, addedRole],
+    today: "2026-12-03",
+    ledgerPath: providerPath,
+    allowSend: true,
+    live: providerLive,
+    indexNow: providerTransport,
+    google: providerTransport,
+    indexNowKey: "local-proof-key",
+    providers: { indexNow: false, google: true },
+    sleep: async () => {},
+  });
+  const afterUpdate = await readLedger(providerPath);
+  const updateOwed = afterUpdate.vacancies.find((vacancy) => vacancy.slug === heldRole.slug)?.owed ?? [];
+  if (owedCalls.length !== 1 || !owedCalls[0].startsWith("google-indexing ") || !updateOwed.some((item) => item.provider === "indexnow" && item.action === "updated")) {
+    throw new Error("Disabling IndexNow dropped the update instead of keeping it owed");
+  }
+  owedCalls.length = 0;
+  await runDiscoveryCycle({
+    vacancies: [changedRole, addedRole],
+    today: "2026-12-03",
+    ledgerPath: providerPath,
+    allowSend: true,
+    live: providerLive,
+    indexNow: providerTransport,
+    google: providerTransport,
+    indexNowKey: "local-proof-key",
+    providers: { indexNow: true, google: false },
+    sleep: async () => {},
+  });
+  if (owedCalls.length !== 1 || !owedCalls[0].startsWith("indexnow ")) {
+    throw new Error("Re-enabling IndexNow did not send the stored update");
+  }
+  owedCalls.length = 0;
+  await runDiscoveryCycle({
+    vacancies: [{ ...addedRole, status: "closed" }, changedRole],
+    today: "2026-12-03",
+    ledgerPath: providerPath,
+    allowSend: true,
+    live: { ...providerLive, "/jobs/regression-provider-added": { ...liveClosed, releaseOk: true } },
+    indexNow: providerTransport,
+    google: providerTransport,
+    indexNowKey: "local-proof-key",
+    providers: { indexNow: false, google: true },
+    sleep: async () => {},
+  });
+  const afterClose = await readLedger(providerPath);
+  const closeOwed = afterClose.vacancies.find((vacancy) => vacancy.slug === addedRole.slug)?.owed ?? [];
+  if (owedCalls.length !== 1 || !owedCalls[0].startsWith("google-indexing ") || !closeOwed.some((item) => item.provider === "indexnow" && item.action === "deleted")) {
+    throw new Error("Disabling IndexNow dropped the closure");
+  }
+  owedCalls.length = 0;
+  await runDiscoveryCycle({
+    vacancies: [{ ...addedRole, status: "closed" }, changedRole],
+    today: "2026-12-03",
+    ledgerPath: providerPath,
+    allowSend: true,
+    live: { ...providerLive, "/jobs/regression-provider-added": { ...liveClosed, releaseOk: true } },
+    indexNow: providerTransport,
+    google: providerTransport,
+    indexNowKey: "local-proof-key",
+    providers: { indexNow: true, google: false },
+    sleep: async () => {},
+  });
+  if (owedCalls.length !== 1 || !owedCalls[0].startsWith("indexnow ")) {
+    throw new Error("Re-enabling IndexNow did not send the stored closure");
+  }
+  owedCalls.length = 0;
+  await runDiscoveryCycle({
+    vacancies: [addedRole, changedRole],
+    today: "2026-12-03",
+    ledgerPath: providerPath,
+    allowSend: true,
+    live: providerLive,
+    indexNow: providerTransport,
+    google: providerTransport,
+    indexNowKey: "local-proof-key",
+    providers: { indexNow: true, google: false },
+    sleep: async () => {},
+  });
+  const afterReopen = await readLedger(providerPath);
+  const reopenOwed = afterReopen.vacancies.find((vacancy) => vacancy.slug === addedRole.slug)?.owed ?? [];
+  if (owedCalls.length !== 1 || !owedCalls[0].startsWith("indexnow ") || !reopenOwed.some((item) => item.provider === "google-indexing" && item.action === "updated")) {
+    throw new Error("Disabling Google dropped the reopening");
+  }
+  owedCalls.length = 0;
+  await runDiscoveryCycle({
+    vacancies: [addedRole, changedRole],
+    today: "2026-12-03",
+    ledgerPath: providerPath,
+    allowSend: true,
+    live: providerLive,
+    indexNow: providerTransport,
+    google: providerTransport,
+    indexNowKey: "local-proof-key",
+    providers: { indexNow: false, google: true },
+    sleep: async () => {},
+  });
+  if (owedCalls.length !== 1 || !owedCalls[0].startsWith("google-indexing ")) {
+    throw new Error("Re-enabling Google did not send the stored reopening");
+  }
+
+  const recoveryUrl = "https://www.jldrecruit.co.uk/jobs/regression-initial-role-0";
+  const recoveryLedger = {
+    ...emptyLedger(),
+    baselined: true,
+    receipts: [
+      { provider: "indexnow" as const, url: recoveryUrl, type: "indexnow", version: "kept", status: 200, outcome: "accepted" as const, receivedAt: "2026-12-03T00:00:00.000Z" },
+      { provider: "google-indexing" as const, url: recoveryUrl, type: "URL_UPDATED", version: "auth", status: 401, outcome: "rejected" as const, receivedAt: "2026-12-03T00:00:00.000Z" },
+      { provider: "indexnow" as const, url: "https://www.jldrecruit.co.uk/jobs/regression-initial-role-1", type: "indexnow", version: "amb", status: 0, outcome: "ambiguous" as const, receivedAt: "2026-12-03T00:00:00.000Z" },
+      { provider: "indexnow" as const, url: "https://www.jldrecruit.co.uk/jobs/regression-initial-role-2", type: "indexnow", version: "own", status: 202, outcome: "ownership-pending" as const, receivedAt: "2026-12-03T00:00:00.000Z" },
+    ],
+  };
+  const recoveredReceipt = recoverDiscoveryReceipt(recoveryLedger, { provider: "google-indexing", url: recoveryUrl, version: "auth", action: "retry" });
+  if (recoveredReceipt.receipts.some((receipt) => receipt.version === "auth") || recoveredReceipt.receipts.find((receipt) => receipt.version === "kept")?.outcome !== "accepted") {
+    throw new Error("Authorising one rejected retry removed another receipt");
+  }
+  let acceptedRejection = false;
+  try {
+    recoverDiscoveryReceipt(recoveryLedger, { provider: "google-indexing", url: recoveryUrl, version: "auth", action: "accept" });
+    acceptedRejection = true;
+  } catch {
+    acceptedRejection = false;
+  }
+  if (acceptedRejection) throw new Error("A rejected receipt was reconciled without a retry");
+  const acceptedAmbiguous = recoverDiscoveryReceipt(recoveryLedger, {
+    provider: "indexnow",
+    url: "https://www.jldrecruit.co.uk/jobs/regression-initial-role-1",
+    version: "amb",
+    action: "accept",
+  });
+  if (acceptedAmbiguous.receipts.find((receipt) => receipt.version === "amb")?.outcome !== "accepted" || acceptedAmbiguous.receipts.find((receipt) => receipt.version === "kept")?.outcome !== "accepted") {
+    throw new Error("An investigated ambiguous receipt was not recorded on its own");
+  }
+  const owned = recoverDiscoveryReceipt(recoveryLedger, {
+    provider: "indexnow",
+    url: "https://www.jldrecruit.co.uk/jobs/regression-initial-role-2",
+    version: "own",
+    action: "accept",
+  });
+  if (owned.receipts.find((receipt) => receipt.version === "own")?.outcome !== "accepted" || owned.receipts.length !== recoveryLedger.receipts.length) {
+    throw new Error("An ownership-pending receipt could not be recorded without losing another receipt");
+  }
+  const authorisedRetry = recoverDiscoveryReceipt(recoveryLedger, {
+    provider: "indexnow",
+    url: "https://www.jldrecruit.co.uk/jobs/regression-initial-role-1",
+    version: "amb",
+    action: "retry",
+  });
+  if (authorisedRetry.receipts.some((receipt) => receipt.version === "amb") || authorisedRetry.receipts.length !== 3) {
+    throw new Error("An explicit ambiguous retry did not remove only that receipt");
+  }
+
+  const releaseMarker = "b".repeat(40);
+  const savedRelease = process.env.VERCEL_GIT_COMMIT_SHA;
+  process.env.VERCEL_GIT_COMMIT_SHA = releaseMarker;
+  const marked = createMetadata({
+    title: "Release marker",
+    description: "The deployed commit is available on the page.",
+    path: "/jobs/regression-provider-role",
+  });
+  if (savedRelease === undefined) delete process.env.VERCEL_GIT_COMMIT_SHA;
+  else process.env.VERCEL_GIT_COMMIT_SHA = savedRelease;
+  if (marked.other?.["jld-release"] !== releaseMarker) {
+    throw new Error("The Vercel release marker was not available on the page metadata");
+  }
+  const layoutSource = readFileSync(new URL("../src/app/layout.tsx", import.meta.url), "utf8");
+  if (!layoutSource.includes('name="jld-release"') && !layoutSource.includes('"jld-release": process.env.VERCEL_GIT_COMMIT_SHA')) {
+    throw new Error("The root layout does not emit the Vercel release marker");
   }
 
   let leaseCalls = 0;

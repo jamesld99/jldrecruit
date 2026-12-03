@@ -401,6 +401,86 @@ export async function proveDiscoveryEntry() {
   const quiet = await runEntry(googleState.work, provider.origin, {});
   if (quiet.status !== 0 || posts.length !== 1) throw new Error("Disabled providers sent a notification");
 
+  let setupRequests = 0;
+  const setupOrigin = await listen((request, response) => {
+    setupRequests += 1;
+    response.statusCode = 500;
+    response.end(request.url ?? "");
+  });
+  const setupWork = await mkdtemp(join(tmpdir(), "jld-establish-"));
+  git(setupWork, ["init"]);
+  const established = await runEntry(setupWork, setupOrigin.origin, {
+    DISCOVERY_OPERATION: "establish",
+    DISCOVERY_PUBLISH: "local",
+  });
+  if (established.status !== 0 || setupRequests !== 0 || !established.stdout.includes("\"sent\":false") || !established.stdout.includes("\"operation\":\"establish\"")) {
+    throw new Error(`Initialising the ledger contacted a provider or failed: ${established.stdout}\n${established.stderr}`);
+  }
+  const establishedState = readDiscoveryState(setupWork);
+  if (!establishedState?.state.ledger.baselined || establishedState.state.ledger.vacancies.length === 0) {
+    throw new Error("The ledger was not established from the deployed vacancy set");
+  }
+  const establishedAgain = await runEntry(setupWork, setupOrigin.origin, {
+    DISCOVERY_OPERATION: "establish",
+    DISCOVERY_PUBLISH: "local",
+  });
+  if (establishedAgain.status !== 0 || setupRequests !== 0 || !establishedAgain.stdout.includes("already exists")) {
+    throw new Error("A second initialisation changed an existing ledger");
+  }
+  const inspected = await runEntry(setupWork, setupOrigin.origin, {
+    DISCOVERY_OPERATION: "inspect",
+    DISCOVERY_PUBLISH: "local",
+  });
+  if (inspected.status !== 0 || setupRequests !== 0 || !inspected.stdout.includes("\"operation\":\"inspect\"")) {
+    throw new Error(`Inspection contacted a provider or failed: ${inspected.stdout}\n${inspected.stderr}`);
+  }
+  const recoveryUrl = "https://www.jldrecruit.co.uk/jobs/lift-service-and-call-out-engineer-north-wales";
+  const recoveryVersion = "synthetic-recovery";
+  const planted = compareAndSwapDiscoveryState(setupWork, establishedState.sha, {
+    ledger: {
+      ...establishedState.state.ledger,
+      receipts: [
+        ...establishedState.state.ledger.receipts,
+        {
+          provider: "google-indexing",
+          url: recoveryUrl,
+          type: "URL_UPDATED",
+          version: recoveryVersion,
+          status: 401,
+          outcome: "rejected",
+          receivedAt: "2026-12-03T00:00:00.000Z",
+        },
+        {
+          provider: "indexnow",
+          url: recoveryUrl,
+          type: "indexnow",
+          version: "synthetic-kept",
+          status: 200,
+          outcome: "accepted",
+          receivedAt: "2026-12-03T00:00:00.000Z",
+        },
+      ],
+    },
+    claim: null,
+  });
+  if (!planted.ok) throw new Error("The recovery fixture could not be stored");
+  const recovered = await runEntry(setupWork, setupOrigin.origin, {
+    DISCOVERY_OPERATION: "recover",
+    DISCOVERY_PUBLISH: "local",
+    DISCOVERY_RECOVER_ACTION: "retry",
+    DISCOVERY_RECOVER_PROVIDER: "google-indexing",
+    DISCOVERY_RECOVER_URL: recoveryUrl,
+    DISCOVERY_RECOVER_VERSION: recoveryVersion,
+  });
+  const afterRecovery = readDiscoveryState(setupWork);
+  if (recovered.status !== 0 || setupRequests !== 0 || afterRecovery?.state.ledger.receipts.some((receipt) => receipt.version === recoveryVersion)) {
+    throw new Error(`Receipt recovery sent a notification or removed the wrong receipt: ${recovered.stdout}\n${recovered.stderr}`);
+  }
+  if (afterRecovery?.state.ledger.receipts.find((receipt) => receipt.version === "synthetic-kept")?.outcome !== "accepted") {
+    throw new Error("Receipt recovery discarded an accepted receipt");
+  }
+  setupOrigin.server.close();
+
   const hang = await listen(() => {});
   const hangRepo = await mkdtemp(join(tmpdir(), "jld-hang-"));
   git(hangRepo, ["init"]);

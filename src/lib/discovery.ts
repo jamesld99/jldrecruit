@@ -3,6 +3,7 @@ import { localQaAuthorised } from "@/lib/enquiry";
 import {
   emptyLedger,
   readLedger,
+  receiptKey,
   rememberReceipt,
   rollbackReceipts,
   writeLedger,
@@ -369,6 +370,7 @@ export function assessInitialCandidate(
     return rejected("The vacancy is not a complete public advert.");
   }
   if (!live) return rejected("The live page was not checked.");
+  if (live.releaseOk !== true) return rejected("The live page is not the deployed release.");
   if (!updateIsConfirmed(live)) return rejected("The live page is not an indexable JobPosting with a canonical URL.");
   return { path, url, version, eligible: true, reason: "Eligible for a separately authorised initial submission." };
 }
@@ -499,16 +501,60 @@ export function acknowledgeDiscoveryOwnership(
   return rememberReceipt(ledger, { ...receipt, outcome: "accepted" });
 }
 
+export type ReceiptRecovery = {
+  provider: DiscoveryReceipt["provider"];
+  url: string;
+  version: string;
+  action: "accept" | "retry";
+};
+
+/** Changes one receipt. Accept records it without sending. Retry removes only that receipt. */
+export function recoverDiscoveryReceipt(ledger: DiscoveryLedger, target: ReceiptRecovery): DiscoveryLedger {
+  const receipt = ledger.receipts.find((item) => (
+    item.provider === target.provider && item.url === target.url && item.version === target.version
+  ));
+  if (!receipt) throw new Error("That provider, URL and version are not in the ledger.");
+  if (target.action === "accept") {
+    if (receipt.outcome !== "ownership-pending" && receipt.outcome !== "ambiguous") {
+      throw new Error("Only an ownership check or an investigated ambiguous receipt can be recorded as accepted.");
+    }
+    const { nextAttemptAt: _removed, ...kept } = receipt;
+    void _removed;
+    return rememberReceipt(ledger, { ...kept, outcome: "accepted" });
+  }
+  if (target.action === "retry") {
+    if (receipt.outcome !== "rejected" && receipt.outcome !== "ambiguous") {
+      throw new Error("Only a rejected or ambiguous receipt can be authorised for one later retry.");
+    }
+    return {
+      ...ledger,
+      receipts: ledger.receipts.filter((item) => receiptKey(item) !== receiptKey(receipt)),
+    };
+  }
+  throw new Error("Recovery must accept or retry one receipt.");
+}
+
 /** Job versions contain "|" so an acknowledgement is JSON, not a split string. */
 export function acknowledgementFromJson(ledger: DiscoveryLedger, raw: string) {
-  const parsed = JSON.parse(raw) as { provider?: string; url?: string; version?: string };
+  const parsed = JSON.parse(raw) as { provider?: string; url?: string; version?: string; action?: string };
   if ((parsed.provider !== "indexnow" && parsed.provider !== "google-indexing") || !parsed.url || !parsed.version) {
     throw new Error("A discovery acknowledgement must name the provider, URL and version.");
   }
-  return acknowledgeDiscoveryOwnership(ledger, {
+  if (!parsed.action) {
+    return acknowledgeDiscoveryOwnership(ledger, {
+      provider: parsed.provider,
+      url: parsed.url,
+      version: parsed.version,
+    });
+  }
+  if (parsed.action !== "accept" && parsed.action !== "retry") {
+    throw new Error("Recovery must accept or retry one receipt.");
+  }
+  return recoverDiscoveryReceipt(ledger, {
     provider: parsed.provider,
     url: parsed.url,
     version: parsed.version,
+    action: parsed.action,
   });
 }
 
@@ -652,6 +698,8 @@ export async function runDiscoveryCycle(options: {
   pages?: { path: string; hash: string }[];
   /** preview lists the backlog and sends nothing. authorised sends only that backlog. */
   initialSubmission?: "preview" | "authorised";
+  /** Test hook. Production uses INITIAL_SUBMISSION_CHECK_CAP. */
+  initialCheckCap?: number;
 }) {
   const started = options.ledger ?? (options.ledgerPath ? await readLedger(options.ledgerPath) : emptyLedger());
   if (!started.baselined) {
@@ -684,7 +732,17 @@ export async function runDiscoveryCycle(options: {
   }
   const plannedRecords = recordsFromVacancies(options.vacancies, started.vacancies, options.today);
   const pagePlan = options.pages ? recordsFromPages(options.pages, started.pages) : { records: [], next: started.pages };
-  const pending = [...plannedRecords.records, ...pagePlan.records];
+  const indexNowSelected = options.providers ? options.providers.indexNow === true : Boolean(options.indexNow);
+  const googleSelected = options.providers ? options.providers.google === true : Boolean(options.google);
+  const providerOn = (provider: "indexnow" | "google-indexing") => (
+    provider === "indexnow" ? indexNowSelected : googleSelected
+  );
+  const owedRecords = started.vacancies.flatMap((snapshot) => (snapshot.owed ?? []).flatMap((obligation) => {
+    if (!providerOn(obligation.provider)) return [];
+    if (plannedRecords.records.some((record) => record.path === snapshot.path)) return [];
+    return [{ path: snapshot.path, kind: "job" as const, action: obligation.action, version: obligation.version }];
+  }));
+  const pending = [...plannedRecords.records, ...pagePlan.records, ...owedRecords];
   const live: Record<string, LiveJobCheck> = { ...(options.live ?? {}) };
 
   const startedAtMs = Date.now();
@@ -719,8 +777,6 @@ export async function runDiscoveryCycle(options: {
     return true;
   };
 
-  const indexNowSelected = options.providers ? options.providers.indexNow === true : Boolean(options.indexNow);
-  const googleSelected = options.providers ? options.providers.google === true : Boolean(options.google);
   const pendingUrls = canSend && indexNowSelected && options.indexNow && options.indexNowKey
     ? plan.indexNow.urlList.filter((url) => {
         const version = plan.indexNow.versions[url];
@@ -838,20 +894,44 @@ export async function runDiscoveryCycle(options: {
 
   if (options.initialSubmission) {
     const checked: Record<string, LiveJobCheck> = { ...(options.live ?? {}) };
+    const checkCap = options.initialCheckCap ?? INITIAL_SUBMISSION_CHECK_CAP;
     let checks = 0;
-    if (options.fetchLive) {
-      for (const vacancy of options.vacancies) {
-        if (checks >= INITIAL_SUBMISSION_CHECK_CAP || !withinBudget()) break;
-        const path = `/jobs/${vacancy.slug}`;
-        if (!checked[path]) {
-          checked[path] = await options.fetchLive(path);
-          checks += 1;
-        }
+    const startAt = started.initialCursor
+      ? options.vacancies.findIndex((vacancy) => `/jobs/${vacancy.slug}` === started.initialCursor)
+      : -1;
+    const ordered = startAt >= 0
+      ? [...options.vacancies.slice(startAt + 1), ...options.vacancies.slice(0, startAt + 1)]
+      : options.vacancies;
+    let initialCursor = started.initialCursor;
+    const alreadyRecorded = (vacancy: DiscoveryVacancy) => {
+      const url = canonicalUrl(`/jobs/${vacancy.slug}`);
+      const version = initialSubmissionVersion(vacancy);
+      const needed = [
+        indexNowSelected ? "indexnow" as const : null,
+        googleSelected ? "google-indexing" as const : null,
+      ].filter((provider) => provider !== null);
+      if (needed.length === 0) return false;
+      return needed.every((provider) => ledger.receipts.some((receipt) => {
+        if (receipt.provider !== provider || receipt.url !== url || receipt.version !== version) return false;
+        return receiptBlocksSend(receipt);
+      }));
+    };
+    for (const vacancy of ordered) {
+      const path = `/jobs/${vacancy.slug}`;
+      if (alreadyRecorded(vacancy) || checked[path]) {
+        initialCursor = path;
+        continue;
       }
+      if (!options.fetchLive || checks >= checkCap || !withinBudget()) break;
+      checked[path] = await options.fetchLive(path);
+      checks += 1;
+      initialCursor = path;
     }
+    ledger = { ...ledger, ...(initialCursor ? { initialCursor } : {}) };
     const preview = initialSubmissionCandidates(options.vacancies, options.today, checked);
     const eligible = preview.filter((candidate) => candidate.eligible);
     if (options.initialSubmission === "preview" || !canSend) {
+      if (options.ledgerPath) await writeLedger(options.ledgerPath, ledger);
       return {
         plan: planDiscovery([]),
         ledger,
@@ -1001,8 +1081,8 @@ export async function runDiscoveryCycle(options: {
     baselined: true,
     vacancies: plannedRecords.next.flatMap((snapshot) => {
       const record = pending.find((item) => item.path === snapshot.path);
-      if (!record) return [snapshot];
       const earlier = started.vacancies.find((item) => item.slug === snapshot.slug);
+      if (!record) return [{ ...snapshot, ...(earlier?.owed?.length ? { owed: earlier.owed } : {}) }];
       const observed = live[record.path];
       if ((options.fetchLive && !observed) || (observed && !responseCanBeNotified(record, observed))) {
         return earlier ? [earlier] : [];
@@ -1013,8 +1093,13 @@ export async function runDiscoveryCycle(options: {
       const googleApplies = providerRequired("google");
       const indexNowReady = !indexNowApplies || accepted("indexnow");
       const googleReady = !googleApplies || accepted("google-indexing");
-      if (indexNowReady && googleReady) return [snapshot];
-      return earlier ? [earlier] : [];
+      if (!(indexNowReady && googleReady)) return earlier ? [earlier] : [];
+      const owed = (["indexnow", "google-indexing"] as const).flatMap((provider) => {
+        const applies = provider === "indexnow" ? indexNowApplies : googleApplies;
+        if (applies || accepted(provider)) return [];
+        return [{ provider, version: record.version, action: record.action }];
+      });
+      return [{ ...snapshot, ...(owed.length > 0 ? { owed } : {}) }];
     }),
     pages: pagePlan.next.flatMap((page) => {
       const record = pagePlan.records.find((item) => item.path === page.path);
