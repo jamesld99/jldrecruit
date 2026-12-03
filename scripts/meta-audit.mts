@@ -6,7 +6,7 @@ import { recruitmentPages } from "../src/lib/recruitment-pages.ts";
 import { getJobPostingSchema } from "../src/lib/schema.ts";
 import { servicePages } from "../src/lib/services.ts";
 import { addCalendarDays, closingOnForReopenedVacancy } from "../src/lib/vacancy-lifecycle.ts";
-import { closingDateHasPassed, getPublishableVacancies, getVacancies, londonDateString, type Vacancy } from "../src/lib/vacancies.ts";
+import { createFutureVacancy, getPublishableVacancies, getVacancies, londonDateString, vacancies as vacancyRecords, type Vacancy } from "../src/lib/vacancies.ts";
 
 const SUFFIX = " | JLD Recruit Ltd";
 
@@ -191,58 +191,90 @@ function metadataProblems(publishedRows: Row[]) {
   return problems;
 }
 
+function assertClean(publishedRows: Row[], message: string) {
+  const problems = metadataProblems(publishedRows);
+  if (problems.length > 0) throw new Error(`${message}\n${problems.join("\n")}`);
+}
+
 function assertVacancyLifecycle() {
-  const london = "/jobs/lift-service-call-out-engineer-london";
-  const vacancy = getVacancies().find((item) => item.slug === "lift-service-call-out-engineer-london");
-  if (!vacancy || !rows.some((row) => row.path === london)) {
-    throw new Error("The London lift vacancy is not in the published metadata");
+  const londonPath = "/jobs/lift-service-call-out-engineer-london";
+  const withoutLondon = rows.filter((row) => row.path !== londonPath);
+  assertClean(withoutLondon, "Filling, closing, expiring or removing the London vacancy blocked deployment");
+
+  const london = getVacancies().find((item) => item.slug === "lift-service-call-out-engineer-london");
+  const londonBefore = london ? { status: london.status, closingOn: london.closingOn } : null;
+  if (london) {
+    const reopenedRow: Row = {
+      path: londonPath,
+      title: renderedTitle(london.seoTitle),
+      description: london.metaDescription,
+    };
+    const reopenedRows = rows.some((row) => row.path === londonPath) ? rows : [...withoutLondon, reopenedRow];
+    assertClean(reopenedRows, "Reopening the London vacancy blocked deployment");
   }
-  const withoutLondon = rows.filter((row) => row.path !== london);
-  const closed = metadataProblems(withoutLondon);
-  if (closed.length > 0) throw new Error(`A closed vacancy blocked the metadata check:\n${closed.join("\n")}`);
-  const amendedDescription = "Amended lift servicing and call-out role in London, advertised by JLD Recruit Ltd.";
-  const amended = metadataProblems(rows.map((row) => row.path === london ? { ...row, description: amendedDescription } : row));
-  if (amended.length > 0) throw new Error(`An amended vacancy blocked the metadata check:\n${amended.join("\n")}`);
-  const added = metadataProblems([
-    ...rows,
-    {
-      path: "/jobs/synthetic-future-vacancy",
-      title: "Synthetic Future Vacancy | JLD Recruit Ltd",
-      description: "A future vacancy used to prove a new job can be added to the sitemap.",
-    },
-  ]);
-  if (added.length > 0) throw new Error(`A new vacancy blocked the metadata check:\n${added.join("\n")}`);
+
+  const syntheticRow: Row = {
+    path: "/jobs/synthetic-lifecycle-vacancy",
+    title: "Synthetic Lifecycle Vacancy | JLD Recruit Ltd",
+    description: "Synthetic vacancy used only to prove a job can be added, closed and reopened.",
+  };
+  const amendedRow: Row = {
+    ...syntheticRow,
+    description: "Amended synthetic vacancy used only to prove a job description can change.",
+  };
+  assertClean([...withoutLondon, syntheticRow], "Adding a synthetic vacancy blocked deployment");
+  assertClean([...withoutLondon, amendedRow], "Amending a synthetic vacancy blocked deployment");
+  assertClean(withoutLondon, "Removing a synthetic vacancy blocked deployment");
+
   const permanent = metadataProblems(rows.filter((row) => row.path !== "/recruitment/lift-engineer-recruitment"));
   if (!permanent.some((problem) => problem.includes("/recruitment/lift-engineer-recruitment"))) {
     throw new Error("A permanent recruitment URL was allowed to leave the sitemap");
   }
 
   const today = londonDateString();
-  const originalClosing = vacancy.closingOn;
-  const originalStatus = vacancy.status;
+  const synthetic = createFutureVacancy({
+    id: "jld-synthetic-lifecycle",
+    displayOrder: 9000,
+    slug: "synthetic-lifecycle-vacancy",
+    title: "Synthetic Lifecycle Vacancy",
+    sector: "Lifts",
+    location: "Plymouth",
+    region: "Devon",
+    salary: "£30,000",
+    summary: "Synthetic vacancy used only by the metadata regression check.",
+    overview: ["This record exists only in memory while the regression check runs."],
+    responsibilities: ["Stay out of the vacancy source file."],
+    requirements: ["Do not publish this fixture."],
+    seoTitle: "Synthetic Lifecycle Vacancy",
+    metaDescription: syntheticRow.description,
+    approvalNotes: ["In-memory regression fixture."],
+    publishedOn: addCalendarDays(today, -40),
+  });
+  const listed = () => getPublishableVacancies().some((item) => item.slug === synthetic.slug);
+  vacancyRecords.push(synthetic);
   try {
-    vacancy.closingOn = addCalendarDays(today, -1);
-    if (vacancy.closingOn < (vacancy.publishedOn ?? today)) {
-      throw new Error("The expiry example needs a publication date before today");
-    }
-    if (!closingDateHasPassed(vacancy.closingOn, today) || getPublishableVacancies().some((item) => item.slug === vacancy.slug)) {
-      throw new Error("A past closing date left the London vacancy publishable");
-    }
-    vacancy.closingOn = closingOnForReopenedVacancy(today);
-    vacancy.status = "open";
-    if (closingDateHasPassed(vacancy.closingOn, today) || !getPublishableVacancies().some((item) => item.slug === vacancy.slug)) {
-      throw new Error("Reopening the London vacancy did not restore it");
-    }
-    vacancy.status = "filled";
-    vacancy.closingOn = originalClosing;
-    if (getPublishableVacancies().some((item) => item.slug === vacancy.slug)) {
-      throw new Error("A filled vacancy stayed on the sitemap");
-    }
+    if (!listed()) throw new Error("An open synthetic vacancy was left off the sitemap");
+    synthetic.status = "filled";
+    if (listed()) throw new Error("A filled synthetic vacancy stayed on the sitemap");
+    synthetic.status = "closed";
+    if (listed()) throw new Error("A closed synthetic vacancy stayed on the sitemap");
+    synthetic.status = "open";
+    synthetic.closingOn = addCalendarDays(today, -1);
+    if (listed()) throw new Error("An expired synthetic vacancy stayed on the sitemap");
+    const removed = vacancyRecords.indexOf(synthetic);
+    if (removed >= 0) vacancyRecords.splice(removed, 1);
+    if (listed()) throw new Error("A removed synthetic vacancy stayed on the sitemap");
+    vacancyRecords.push(synthetic);
+    synthetic.closingOn = closingOnForReopenedVacancy(today);
+    if (!listed()) throw new Error("A reopened synthetic vacancy did not return to the sitemap");
   } finally {
-    vacancy.closingOn = originalClosing;
-    vacancy.status = originalStatus;
+    const index = vacancyRecords.indexOf(synthetic);
+    if (index >= 0) vacancyRecords.splice(index, 1);
   }
-  if (metadataProblems(rows).length > 0) throw new Error("Restoring the London vacancy failed the metadata check");
+  if (london && (london.status !== londonBefore?.status || london.closingOn !== londonBefore.closingOn)) {
+    throw new Error("The lifecycle check changed the London vacancy");
+  }
+  assertClean(rows, "The published metadata failed after the synthetic lifecycle check");
 }
 
 export function assertPublishedMetadata() {
