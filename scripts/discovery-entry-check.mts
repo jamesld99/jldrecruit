@@ -26,6 +26,11 @@ async function listen(handler: (request: import("node:http").IncomingMessage, re
   return { server, origin: `http://127.0.0.1:${address.port}` };
 }
 
+function stopServer(server: import("node:http").Server) {
+  server.closeAllConnections();
+  server.close();
+}
+
 function currentSnapshots() {
   const today = londonDateString();
   return getVacancies().filter((vacancy) => /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(vacancy.slug)).map((vacancy) => {
@@ -411,7 +416,7 @@ export async function proveDiscoveryEntry() {
   if (!storedRetry || Date.parse(storedRetry) < started + 30_500) {
     throw new Error(`Retry-After was stored from the run start: ${storedRetry}`);
   }
-  retryOrigin.server.close();
+  stopServer(retryOrigin.server);
 
   posts.length = 0;
   const googleState = await pairedState(seededLedger());
@@ -521,7 +526,7 @@ export async function proveDiscoveryEntry() {
   if (afterRecovery?.state.ledger.receipts.find((receipt) => receipt.version === "synthetic-kept")?.outcome !== "accepted") {
     throw new Error("Receipt recovery discarded an accepted receipt");
   }
-  setupOrigin.server.close();
+  stopServer(setupOrigin.server);
 
   const hang = await listen(() => {});
   const hangRepo = await mkdtemp(join(tmpdir(), "jld-hang-"));
@@ -574,10 +579,9 @@ export async function proveDiscoveryEntry() {
   if (ledgerAuth.status !== 0 || authRequests !== 0 || readDiscoveryState(ledgerBeforeAuth.work)?.sha !== ledgerSha) {
     throw new Error("Authentication mode changed an existing ledger");
   }
-  authOrigin.server.close();
-
-  provider.server.close();
-  hang.server.close();
+  stopServer(authOrigin.server);
+  stopServer(provider.server);
+  stopServer(hang.server);
   await rm(receipt.bare, { recursive: true, force: true });
   await rm(receipt.work, { recursive: true, force: true });
   await rm(remoteLease.bare, { recursive: true, force: true });
@@ -597,6 +601,7 @@ export async function proveDiscoveryEntry() {
 if (process.argv[1]?.includes("discovery-entry-check")) {
   proveDiscoveryEntry().then(() => {
     console.log("Discovery entry checks passed.");
+    process.exit(0);
   }).catch((error: unknown) => {
     console.error(error instanceof Error ? error.message : error);
     process.exit(1);
