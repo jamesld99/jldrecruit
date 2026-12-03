@@ -5,7 +5,7 @@
   "scripts": {
     "dev": "next dev",
     "dev:clean": "pkill -f 'next dev' 2>/dev/null; lsof -ti:3000,3001 | xargs kill -9 2>/dev/null; rm -rf .next && next dev",
-    "check": "node --experimental-strip-types --import ./scripts/alias-register.mjs ./scripts/seo-check.mts && node --experimental-strip-types --import ./scripts/alias-register.mjs ./scripts/discovery-entry-check.mts",
+    "check": "node --experimental-strip-types --import ./scripts/alias-register.mjs ./scripts/seo-check.mts && node --experimental-strip-types --import ./scripts/alias-register.mjs ./scripts/discovery-entry-check.mts && node --experimental-strip-types --import ./scripts/alias-register.mjs ./scripts/reviews-check.mts",
     "build": "npm run check && next build",
     "start": "next start",
     "lint": "next lint"

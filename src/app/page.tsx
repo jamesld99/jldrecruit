@@ -2,16 +2,17 @@ import { Button } from "@/components/Button";
 import { SectionHeading } from "@/components/SectionHeading";
 import { SectorCard } from "@/components/SectorCard";
 import { CTASection } from "@/components/CTASection";
-import { GoogleReviews, GoogleReviewsLinkCard } from "@/components/GoogleReviews";
+import { GoogleReviews } from "@/components/GoogleReviews";
+import { GoogleReviewsLive } from "@/components/GoogleReviewsLive";
 import { LinkedInUpdates } from "@/components/LinkedInUpdates";
 import { RecruitmentSolutions } from "@/components/RecruitmentSolutions";
 import { SchemaScript } from "@/components/SchemaScript";
 import { WhyChooseSection } from "@/components/WhyChooseSection";
 import { EnquiryForms } from "@/components/EnquiryForms";
 import { homepageMetaDescription, primarySectors, siteConfig } from "@/lib/constants";
-import { isEmployerDeliveryTest, isEnquiryFormAvailable, isLocalFormPreview } from "@/lib/enquiry";
+import { isEmployerDeliveryTest, isEnquiryFormAvailable, isLocalFormPreview, reviewsFetchEnabled } from "@/lib/enquiry";
 import { withFixtureRequest } from "@/lib/fixture-request";
-import { getGoogleReviewsDisplay } from "@/lib/google-reviews";
+import { localReviewFixture, publicReviewLink } from "@/lib/google-reviews";
 import { getJobs } from "@/lib/jobs";
 import { createMetadata } from "@/lib/metadata";
 import { getWebPageSchema } from "@/lib/schema";
@@ -26,9 +27,9 @@ export const metadata = createMetadata({
 });
 
 export default async function HomePage() {
-  const [jobs, googleReviewsDisplay] = await withFixtureRequest(() =>
-    Promise.all([getJobs(), getGoogleReviewsDisplay()])
-  );
+  const jobs = await withFixtureRequest(() => getJobs());
+  const fixtureReviews = localReviewFixture();
+  const reviewLink = publicReviewLink();
 
   return (
     <>
@@ -109,17 +110,10 @@ export default async function HomePage() {
 
       <WhyChooseSection />
 
-      {googleReviewsDisplay?.mode === "reviews" ? (
-        <GoogleReviews
-          data={googleReviewsDisplay.data}
-          fixture={googleReviewsDisplay.fixture}
-        />
-      ) : null}
-      {googleReviewsDisplay?.mode === "link" ? (
-        <GoogleReviewsLinkCard
-          mapsUrl={googleReviewsDisplay.link.mapsUrl}
-          writeReviewUrl={googleReviewsDisplay.link.writeReviewUrl}
-        />
+      {fixtureReviews?.mode === "reviews" ? (
+        <GoogleReviews data={fixtureReviews.data} fixture />
+      ) : reviewLink ? (
+        <GoogleReviewsLive link={reviewLink} enabled={reviewsFetchEnabled()} />
       ) : null}
 
       <RecruitmentSolutions
