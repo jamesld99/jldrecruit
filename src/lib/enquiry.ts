@@ -252,11 +252,11 @@ export function reviewFixtureEnabled() {
 }
 
 /**
- * The public site uses the Google link. A configured daily number is not a
- * shared request budget, so this release does not call the Places API.
+ * Live retrieval stays off unless production is explicitly switched on.
+ * Preview, development and any other value do not call Places.
  */
 export function reviewsFetchEnabled() {
-  return false;
+  return process.env.GOOGLE_REVIEWS_FETCH === "on" && process.env.VERCEL_ENV === "production";
 }
 
 /** Local synthetic submissions only. Hosting, or a missing local QA switch, refuses the mock. */

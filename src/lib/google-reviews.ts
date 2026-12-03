@@ -1,3 +1,4 @@
+import { createHmac, timingSafeEqual } from "node:crypto";
 import { siteConfig } from "@/lib/constants";
 import { reviewFixtureEnabled, reviewsFetchEnabled } from "@/lib/enquiry";
 
@@ -11,6 +12,8 @@ export type GoogleReview = {
   publishedAt?: string;
   flagContentUri?: string;
   googleMapsUri?: string;
+  translated?: boolean;
+  visitLabel?: string;
 };
 
 export type GoogleReviewsData = {
@@ -34,17 +37,20 @@ export type GoogleReviewsDisplay =
 
 const reviewFixture: GoogleReviewsData = {
   placeName: "JLD Recruit Ltd",
-  rating: 5,
-  totalReviews: 1,
-  reviews: [
-    {
-      authorName: "Example reviewer",
-      rating: 5,
-      text: "Synthetic review used only to check the carousel layout. This is not a customer review.",
-      relativeTime: "Layout sample",
-      publishedAt: "2026-11-26T00:00:00.000Z",
-    },
-  ],
+  rating: 4.2,
+  totalReviews: 5,
+  reviews: [5, 4, 2, 3, 1].map((rating, index) => ({
+    authorName: `Layout sample ${index + 1}`,
+    rating,
+    text: index === 2
+      ? ""
+      : `Synthetic layout sample ${index + 1}. This is not a customer review.`,
+    relativeTime: "Layout sample",
+    publishedAt: `2026-11-${String(20 + index).padStart(2, "0")}`,
+    googleMapsUri: siteConfig.googleReviewsUrl,
+    ...(index === 3 ? { translated: true, visitLabel: "Visited November 2026" } : {}),
+    ...(index === 4 ? { flagContentUri: siteConfig.googleReviewsUrl } : {}),
+  })),
   mapsUrl: siteConfig.googleReviewsUrl,
   writeReviewUrl: siteConfig.googleWriteReviewUrl,
   syncedAt: "2026-11-26T00:00:00.000Z",
@@ -53,10 +59,12 @@ const reviewFixture: GoogleReviewsData = {
 type PlacesReview = {
   rating?: number;
   text?: { text?: string };
+  originalText?: { text?: string };
   relativePublishTimeDescription?: string;
   publishTime?: string;
   flagContentUri?: string;
   googleMapsUri?: string;
+  visitDate?: { year?: number; month?: number } | string;
   authorAttribution?: {
     displayName?: string;
     photoUri?: string;
@@ -71,6 +79,22 @@ type PlacesDetailsResponse = {
   googleMapsUri?: string;
   reviews?: PlacesReview[];
 };
+
+export const PLACES_REVIEW_FIELD_MASK = [
+  "displayName",
+  "rating",
+  "userRatingCount",
+  "googleMapsUri",
+  "reviews.rating",
+  "reviews.text",
+  "reviews.originalText",
+  "reviews.relativePublishTimeDescription",
+  "reviews.publishTime",
+  "reviews.authorAttribution",
+  "reviews.flagContentUri",
+  "reviews.googleMapsUri",
+  "reviews.visitDate",
+].join(",");
 
 function getPlaceId() {
   return process.env.GOOGLE_PLACE_ID?.trim() || siteConfig.googlePlaceId;
@@ -96,9 +120,14 @@ function getGoogleWriteReviewUrl() {
   );
 }
 
+export function publicReviewLink(): GoogleReviewsLink | null {
+  const mapsUrl = getGoogleMapsUrl();
+  if (!mapsUrl) return null;
+  return { mapsUrl, writeReviewUrl: getGoogleWriteReviewUrl() };
+}
+
 function buildMapsUrl(placeId: string) {
   const reviewsUrl = getGoogleMapsUrl();
-
   return (
     reviewsUrl ||
     `https://www.google.com/maps/search/?api=1&query=JLD%20Recruit%20Ltd&query_place_id=${placeId}`
@@ -109,67 +138,70 @@ function buildWriteReviewUrl(placeId: string) {
   return `https://search.google.com/local/writereview?placeid=${placeId}`;
 }
 
+function httpsUrl(value: string | undefined) {
+  const url = value?.trim();
+  if (!url || !/^https:\/\/[^\s]+$/i.test(url)) return undefined;
+  return url;
+}
+
+function authorPhotoUrl(value: string | undefined) {
+  const url = httpsUrl(value);
+  if (!url) return undefined;
+  try {
+    const host = new URL(url).hostname;
+    if (!/^lh[3-6]\.googleusercontent\.com$/.test(host)) return undefined;
+    return url;
+  } catch {
+    return undefined;
+  }
+}
+
+function visitLabel(visitDate: PlacesReview["visitDate"]) {
+  if (!visitDate) return undefined;
+  if (typeof visitDate === "string") {
+    const value = visitDate.trim();
+    return value ? `Visited ${value}` : undefined;
+  }
+  const year = visitDate.year;
+  const month = visitDate.month;
+  if (typeof year !== "number" || typeof month !== "number" || !Number.isInteger(year) || !Number.isInteger(month) || month < 1 || month > 12) return undefined;
+  const names = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+  return `Visited ${names[month - 1]} ${year}`;
+}
+
 function parseReview(review: PlacesReview): GoogleReview | null {
   const authorName = review.authorAttribution?.displayName?.trim();
   const rating = review.rating;
-
-  if (!authorName || !rating) {
-    return null;
-  }
-
-  const text = review.text?.text?.trim();
-
+  const googleMapsUri = httpsUrl(review.googleMapsUri);
+  if (!authorName || typeof rating !== "number" || rating < 1 || rating > 5 || !googleMapsUri) return null;
+  const text = review.text?.text?.trim() || "";
+  const original = review.originalText?.text?.trim();
+  const reportUrl = httpsUrl(review.flagContentUri);
+  const visited = visitLabel(review.visitDate);
   return {
     authorName,
-    authorPhotoUrl: review.authorAttribution?.photoUri,
-    authorUri: review.authorAttribution?.uri,
+    authorPhotoUrl: authorPhotoUrl(review.authorAttribution?.photoUri),
+    authorUri: httpsUrl(review.authorAttribution?.uri),
     rating,
-    text: text || "Rated this business on Google.",
+    text,
     relativeTime: review.relativePublishTimeDescription ?? "",
     ...(review.publishTime ? { publishedAt: review.publishTime.slice(0, 10) } : {}),
-    ...(review.flagContentUri ? { flagContentUri: review.flagContentUri } : {}),
-    ...(review.googleMapsUri ? { googleMapsUri: review.googleMapsUri } : {}),
+    ...(reportUrl ? { flagContentUri: reportUrl } : {}),
+    googleMapsUri,
+    ...(original && original !== text ? { translated: true } : {}),
+    ...(visited ? { visitLabel: visited } : {}),
   };
 }
 
-async function fetchGoogleReviewsFromApi(): Promise<GoogleReviewsData | null> {
-  const placeId = getPlaceId();
-  const apiKey = getApiKey();
+export function preserveProviderOrder<T>(reviews: T[]) {
+  return reviews;
+}
 
-  if (!placeId || !apiKey) {
-    return null;
-  }
-
-  const response = await fetch(`https://places.googleapis.com/v1/places/${placeId}`, {
-    headers: {
-      "Content-Type": "application/json",
-      "X-Goog-Api-Key": apiKey,
-      "X-Goog-FieldMask": "displayName,rating,userRatingCount,googleMapsUri,reviews.rating,reviews.text,reviews.relativePublishTimeDescription,reviews.publishTime,reviews.authorAttribution,reviews.flagContentUri,reviews.googleMapsUri",
-    },
-    signal: AbortSignal.timeout(8000),
-    cache: "no-store",
-  });
-
-  if (!response.ok) {
-    throw new Error("Google Places API did not return reviews.");
-  }
-
-  const data = (await response.json()) as PlacesDetailsResponse;
-  const reviews = (data.reviews ?? [])
+export function reviewsFromPlacesPayload(data: PlacesDetailsResponse, placeId: string): GoogleReviewsData | null {
+  const reviews = preserveProviderOrder(data.reviews ?? [])
     .map(parseReview)
     .filter((review): review is GoogleReview => review !== null);
-
-  if (!data.rating || !data.userRatingCount || reviews.length === 0) {
-    console.warn("Google Places returned no usable reviews:", {
-      placeId,
-      rating: data.rating,
-      userRatingCount: data.userRatingCount,
-      rawReviewCount: data.reviews?.length ?? 0,
-      parsedReviewCount: reviews.length,
-    });
-    return null;
-  }
-
+  if (!data.rating || !data.userRatingCount || reviews.length === 0) return null;
   return {
     placeName: data.displayName?.text ?? "JLD Recruit Ltd",
     rating: data.rating,
@@ -181,45 +213,70 @@ async function fetchGoogleReviewsFromApi(): Promise<GoogleReviewsData | null> {
   };
 }
 
-export function preserveProviderOrder<T>(reviews: T[]) {
-  return reviews;
+export async function fetchPlacesDetails(placeId: string, apiKey: string, fetchImpl: typeof fetch = fetch): Promise<PlacesDetailsResponse> {
+  const response = await fetchImpl(`https://places.googleapis.com/v1/places/${encodeURIComponent(placeId)}`, {
+    headers: {
+      "X-Goog-Api-Key": apiKey,
+      "X-Goog-FieldMask": PLACES_REVIEW_FIELD_MASK,
+    },
+    signal: AbortSignal.timeout(8000),
+    cache: "no-store",
+  });
+  if (!response.ok) throw new Error("Google Places did not return reviews.");
+  return response.json() as Promise<PlacesDetailsResponse>;
 }
 
-export async function getGoogleReviews(): Promise<GoogleReviewsData | null> {
-  if (!reviewsFetchEnabled()) {
-    return null;
-  }
+export function reviewViewToken(secret: string, now: Date) {
+  if (!secret || Number.isNaN(now.getTime())) return "";
+  return createHmac("sha256", secret).update(`jld-reviews:${now.toISOString().slice(0, 10)}`).digest("base64url");
+}
 
+export function currentReviewViewToken(now = new Date()) {
+  return reviewViewToken(getApiKey(), now);
+}
+
+/** A direct request without today's page token does not reach Places. The token is not the API key. */
+export function reviewViewAllowed(request: Request, now: Date, secret = getApiKey()) {
+  const provided = request.headers.get("x-jld-review-view") ?? "";
+  const expected = reviewViewToken(secret, now);
+  const providedBytes = Buffer.from(provided);
+  const expectedBytes = Buffer.from(expected);
+  if (!secret || providedBytes.length === 0 || providedBytes.length !== expectedBytes.length) return false;
+  if (!timingSafeEqual(providedBytes, expectedBytes)) return false;
+  return request.headers.get("sec-fetch-site") === "same-origin"
+    && request.headers.get("sec-fetch-mode") === "cors"
+    && request.headers.get("sec-fetch-dest") === "empty";
+}
+
+/** One Places request. A failure, including an exhausted Cloud quota, returns the link and is not retried. */
+export async function presentGoogleReviews(options: {
+  link: GoogleReviewsLink;
+  transport?: ((placeId: string) => Promise<PlacesDetailsResponse>) | null;
+}): Promise<GoogleReviewsDisplay> {
+  const linkOnly = { mode: "link" as const, link: options.link };
+  if (!reviewsFetchEnabled() || !options.transport) return linkOnly;
   try {
-    return await fetchGoogleReviewsFromApi();
+    const payload = await options.transport(getPlaceId());
+    const data = reviewsFromPlacesPayload(payload, getPlaceId());
+    if (!data) return linkOnly;
+    return { mode: "reviews", data };
   } catch {
-    console.error("Google reviews sync failed.");
-    return null;
+    return linkOnly;
   }
 }
 
-export async function getGoogleReviewsDisplay(): Promise<GoogleReviewsDisplay | null> {
-  if (reviewFixtureEnabled()) {
-    return { mode: "reviews", data: reviewFixture, fixture: true };
-  }
+export function localReviewFixture(): GoogleReviewsDisplay | null {
+  if (!reviewFixtureEnabled()) return null;
+  return { mode: "reviews", data: reviewFixture, fixture: true };
+}
 
-  const reviews = await getGoogleReviews();
-
-  if (reviews && reviews.reviews.length > 0) {
-    return { mode: "reviews", data: reviews };
-  }
-
-  const mapsUrl = getGoogleMapsUrl();
-
-  if (mapsUrl) {
-    return {
-      mode: "link",
-      link: {
-        mapsUrl,
-        writeReviewUrl: getGoogleWriteReviewUrl(),
-      },
-    };
-  }
-
-  return null;
+export async function loadPublicReviews(overrides: {
+  transport?: ((placeId: string) => Promise<PlacesDetailsResponse>) | null;
+} = {}): Promise<GoogleReviewsDisplay | null> {
+  const link = publicReviewLink();
+  if (!link) return null;
+  if (!reviewsFetchEnabled()) return { mode: "link", link };
+  if (overrides.transport === undefined && !getApiKey()) return { mode: "link", link };
+  const transport = overrides.transport ?? (async (placeId: string) => fetchPlacesDetails(placeId, getApiKey()));
+  return presentGoogleReviews({ link, transport });
 }

@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import type { GoogleReview } from "@/lib/google-reviews";
+import { reviewPageStart, reviewsOnPage, visibleReviewCount } from "@/lib/review-carousel";
 
 function preserveProviderOrder<T>(reviews: T[]) {
   return reviews;
@@ -31,7 +32,7 @@ function StarRating({ rating }: { rating: number }) {
   );
 }
 
-function ReviewCard({ review }: { review: GoogleReview }) {
+function ReviewCard({ review, hidden }: { review: GoogleReview; hidden: boolean }) {
   const name = review.authorUri ? (
     <a
       href={review.authorUri}
@@ -48,6 +49,8 @@ function ReviewCard({ review }: { review: GoogleReview }) {
   return (
     <article
       data-review-card
+      inert={hidden}
+      aria-hidden={hidden}
       className="flex h-auto min-h-full snap-start flex-col rounded-2xl border border-brand-100 bg-white p-6 card-shadow flex-[0_0_100%] sm:flex-[0_0_calc((100%-1.5rem)/2)] lg:flex-[0_0_calc((100%-3rem)/3)]"
     >
       <div className="flex items-start justify-between gap-4">
@@ -74,7 +77,17 @@ function ReviewCard({ review }: { review: GoogleReview }) {
         </div>
         <StarRating rating={review.rating} />
       </div>
-      <p className="mt-4 text-sm leading-relaxed text-navy-800">{review.text}</p>
+      {review.text ? (
+        <p className="mt-4 text-sm leading-relaxed text-navy-800">{review.text}</p>
+      ) : (
+        <p className="mt-4 text-sm leading-relaxed text-navy-700">Google did not include written comments with this rating.</p>
+      )}
+      {review.translated ? (
+        <p className="mt-3 text-xs leading-relaxed text-navy-700">Google supplied a translation. The original wording is on Google Maps.</p>
+      ) : null}
+      {review.visitLabel ? (
+        <p className="mt-2 text-xs text-navy-700">{review.visitLabel}</p>
+      ) : null}
       {review.googleMapsUri ? (
         <a href={review.googleMapsUri} target="_blank" rel="noopener noreferrer" className="mt-4 text-xs font-medium text-brand-700 underline-offset-2 hover:underline">
           View this review on Google
@@ -128,48 +141,47 @@ function ArrowButton({
 }
 
 export function GoogleReviewCarousel({ reviews }: { reviews: GoogleReview[] }) {
-  const scrollerRef = useRef<HTMLDivElement>(null);
+  const viewportRef = useRef<HTMLDivElement>(null);
   const carouselId = useId();
-  const [atStart, setAtStart] = useState(true);
-  const [atEnd, setAtEnd] = useState(false);
+  const [start, setStart] = useState(0);
+  const [visible, setVisible] = useState(1);
+  const [offset, setOffset] = useState(0);
+  const pointerStart = useRef<number | null>(null);
+  const ordered = preserveProviderOrder(reviews);
 
-  const updateEnds = useCallback(() => {
-    const scroller = scrollerRef.current;
-    if (!scroller) return;
-
-    setAtStart(scroller.scrollLeft <= 4);
-    setAtEnd(scroller.scrollLeft + scroller.clientWidth >= scroller.scrollWidth - 4);
-  }, []);
+  const measure = useCallback(() => {
+    const viewport = viewportRef.current;
+    const card = viewport?.querySelector<HTMLElement>("[data-review-card]");
+    const width = viewport?.clientWidth ?? (typeof window === "undefined" ? 0 : window.innerWidth);
+    const count = card && viewport && card.offsetWidth > 0
+      ? Math.max(1, Math.round((viewport.clientWidth + 24) / (card.offsetWidth + 24)))
+      : visibleReviewCount(width);
+    const cards = viewport?.querySelectorAll<HTMLElement>("[data-review-card]");
+    const nextOffset = cards && cards.length > 0 ? (cards[Math.min(start, cards.length - 1)]?.offsetLeft ?? 0) : 0;
+    setVisible((current) => current === count ? current : count);
+    setOffset((current) => current === nextOffset ? current : nextOffset);
+    setStart((current) => {
+      const clamped = Math.min(current, Math.max(0, ordered.length - 1));
+      return clamped === current ? current : clamped;
+    });
+  }, [ordered.length, start]);
 
   useEffect(() => {
-    const scroller = scrollerRef.current;
-    if (!scroller) return;
+    measure();
+    const viewport = viewportRef.current;
+    if (!viewport) return;
+    const observer = new ResizeObserver(measure);
+    observer.observe(viewport);
+    return () => observer.disconnect();
+  }, [measure]);
 
-    updateEnds();
-    scroller.addEventListener("scroll", updateEnds, { passive: true });
-    const observer = new ResizeObserver(updateEnds);
-    observer.observe(scroller);
-
-    return () => {
-      scroller.removeEventListener("scroll", updateEnds);
-      observer.disconnect();
-    };
-  }, [updateEnds, reviews.length]);
-
-  function scrollByCard(direction: -1 | 1) {
-    const scroller = scrollerRef.current;
-    const card = scroller?.querySelector<HTMLElement>("[data-review-card]");
-    if (!scroller || !card) return;
-
-    const gap = Number.parseFloat(getComputedStyle(scroller).columnGap || "0") || 0;
-    const distance = card.getBoundingClientRect().width + gap;
-    const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-
-    scroller.scrollBy({
-      left: direction * distance,
-      behavior: reduceMotion ? "auto" : "smooth",
-    });
+  function move(direction: -1 | 1) {
+    setStart((current) => reviewPageStart(current, ordered.length, visible, direction));
   }
+
+  const atStart = start === 0;
+  const atEnd = start + visible >= ordered.length;
+  const page = reviewsOnPage(ordered.length, visible, start);
 
   return (
     <div className="mt-10">
@@ -178,27 +190,63 @@ export function GoogleReviewCarousel({ reviews }: { reviews: GoogleReview[] }) {
           direction="previous"
           label="Show previous reviews"
           disabled={atStart}
-          onClick={() => scrollByCard(-1)}
+          onClick={() => move(-1)}
         />
         <ArrowButton
           direction="next"
           label="Show next reviews"
           disabled={atEnd}
-          onClick={() => scrollByCard(1)}
+          onClick={() => move(1)}
         />
       </div>
       <div
         id={carouselId}
-        ref={scrollerRef}
+        ref={viewportRef}
         role="region"
         aria-roledescription="carousel"
         aria-label="Google reviews"
         tabIndex={0}
-        className="flex snap-x snap-mandatory gap-6 overflow-x-auto scroll-smooth pb-1 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        onKeyDown={(event) => {
+          if (event.key === "ArrowLeft") {
+            event.preventDefault();
+            move(-1);
+          }
+          if (event.key === "ArrowRight") {
+            event.preventDefault();
+            move(1);
+          }
+        }}
+        onPointerDown={(event) => {
+          if (event.pointerType === "mouse" && event.button !== 0) return;
+          pointerStart.current = event.clientX;
+        }}
+        onPointerUp={(event) => {
+          if (pointerStart.current === null) return;
+          const distance = event.clientX - pointerStart.current;
+          pointerStart.current = null;
+          if (Math.abs(distance) < 40) return;
+          move(distance < 0 ? 1 : -1);
+        }}
+        onPointerCancel={() => {
+          pointerStart.current = null;
+        }}
+        className="touch-pan-y overflow-hidden pb-1"
       >
-        {preserveProviderOrder(reviews).map((review, index) => (
-          <ReviewCard key={`${review.authorName}-${review.publishedAt ?? "undated"}-${index}`} review={review} />
-        ))}
+        <p className="sr-only" aria-live="polite">
+          {page.to > page.from ? `Showing reviews ${page.from + 1} to ${page.to} of ${ordered.length}` : "No Google reviews to show"}
+        </p>
+        <div
+          className="flex gap-6 motion-safe:transition-transform motion-safe:duration-300"
+          style={{ transform: `translateX(-${offset}px)` }}
+        >
+          {ordered.map((review, index) => (
+            <ReviewCard
+              key={`${review.authorName}-${review.publishedAt ?? "undated"}-${index}`}
+              review={review}
+              hidden={index < page.from || index >= page.to}
+            />
+          ))}
+        </div>
       </div>
     </div>
   );

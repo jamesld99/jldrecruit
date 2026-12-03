@@ -132,7 +132,10 @@ export function GoogleReviews({ data, fixture = false }: GoogleReviewsProps) {
         </div>
 
         <p className="mt-6 max-w-3xl text-sm leading-relaxed text-navy-700">
-          Reviews are shown in the order supplied by Google, without being sorted again. A review date is shown only when Google provides one. Reviewer names link to the Google profile when Google supplies that link.
+          Google supplies these reviews in its default order, which is relevance. This page keeps that order. A review is left out only when Google did not include the author&apos;s name, a rating from 1 to 5, or an HTTPS link to that review. Low ratings are not removed. Google does not verify each review. It checks for fake content and removes it when identified. A review date is shown only when Google provides one.
+        </p>
+        <p className="mt-3">
+          <span translate="no" style={{ fontFamily: "Roboto, Sans-Serif", fontStyle: "normal", fontWeight: 400, fontSize: "1rem", letterSpacing: "normal", whiteSpace: "nowrap", color: "#5E5E5E" }}>Google Maps</span>
         </p>
         <GoogleReviewCarousel reviews={data.reviews} />
 
