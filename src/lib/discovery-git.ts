@@ -78,6 +78,56 @@ export function confirmRemoteLease(
   return Date.parse(state.claim.until) - (now + elapsed) >= minimumRemainingMs;
 }
 
+/**
+ * Extends the same claim by one short step when this run still owns the tip.
+ * It does not change the ledger or the claim identity. A moved tip, a different
+ * claim, or a job deadline that cannot cover one request refuses the extension.
+ */
+export function renewDiscoveryLease(
+  repo: string,
+  ownedSha: string,
+  claimId: string,
+  minimumRemainingMs: number,
+  extensionMs: number,
+  deadlineMs?: number,
+): { ok: boolean; sha: string; until: string } {
+  const refused = { ok: false as const, sha: ownedSha, until: "" };
+  if (!Number.isFinite(minimumRemainingMs) || minimumRemainingMs < 1_000 || minimumRemainingMs > 60_000) return refused;
+  if (!Number.isFinite(extensionMs) || extensionMs < minimumRemainingMs || extensionMs > 90_000) return refused;
+  const remoteName = process.env.DISCOVERY_STATE_REMOTE?.trim();
+  const sha = remoteName ? remoteDiscoverySha(repo, remoteName) : readDiscoveryState(repo)?.sha ?? null;
+  if (!sha || sha !== ownedSha) return refused;
+  const file = git(repo, ["show", `${sha}:state.json`]);
+  if (file.status !== 0 || !file.stdout) return refused;
+  let state: DiscoveryGitState;
+  try {
+    state = JSON.parse(file.stdout) as DiscoveryGitState;
+  } catch {
+    return refused;
+  }
+  if (!state.claim || state.claim.id !== claimId) return refused;
+  const now = Date.now();
+  const untilMs = Date.parse(state.claim.until);
+  if (!Number.isFinite(untilMs)) return refused;
+  const hasDeadline = Number.isFinite(deadlineMs);
+  const deadline = hasDeadline ? deadlineMs! : Number.POSITIVE_INFINITY;
+  if (untilMs - now >= minimumRemainingMs && untilMs <= deadline) {
+    return { ok: true, sha: ownedSha, until: state.claim.until };
+  }
+  const nextUntilMs = Math.min(now + extensionMs, deadline);
+  if (nextUntilMs - now < minimumRemainingMs) return { ...refused, until: state.claim.until };
+  const until = new Date(nextUntilMs).toISOString();
+  const saved = compareAndSwapDiscoveryState(repo, ownedSha, {
+    ledger: state.ledger,
+    claim: { id: claimId, until },
+  });
+  if (!saved.ok) return { ...refused, until: state.claim.until };
+  if (process.env.DISCOVERY_PUBLISH !== "local" && !pushDiscoveryState(repo, ownedSha)) {
+    return { ok: false, sha: saved.sha, until };
+  }
+  return { ok: true, sha: saved.sha, until };
+}
+
 export function pushDiscoveryState(repo: string, expectedSha: string) {
   const remote = process.env.DISCOVERY_STATE_REMOTE?.trim() || "origin";
   const pushed = git(repo, [

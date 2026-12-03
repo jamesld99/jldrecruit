@@ -4,12 +4,12 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { getVacancies, londonDateString } from "../src/lib/vacancies.ts";
 import { writeLedger } from "../src/lib/discovery-ledger.ts";
-import { acknowledgementFromJson, createGoogleIndexingTransport, createIndexNowTransport, fetchCanonicalLive, googleAccessTokenFromServiceAccount, googleIndexingEnabled, indexNowEnabled, runDiscoveryCycle } from "../src/lib/discovery.ts";
+import { acknowledgementFromJson, createGoogleIndexingTransport, createIndexNowTransport, discoveryHoldReport, fetchCanonicalLive, googleAccessTokenFromServiceAccount, googleIndexingEnabled, indexNowEnabled, runDiscoveryCycle } from "../src/lib/discovery.ts";
 import { discoveryPageRecords } from "../src/lib/discovery-pages.ts";
 import {
   compareAndSwapDiscoveryState,
-  confirmRemoteLease,
   establishDiscoveryState,
+  renewDiscoveryLease,
   publishNewDiscoveryState,
   pushDiscoveryState,
   readDiscoveryState,
@@ -262,7 +262,21 @@ try {
     now: now.toISOString(),
     pages,
     initialSubmission,
-    stillOwner: async () => confirmRemoteLease(repo, stateSha, claim.id, 25_000),
+    stillOwner: async () => {
+      const deadline = Number(process.env.DISCOVERY_DEADLINE_MS);
+      const renewed = renewDiscoveryLease(
+        repo,
+        stateSha,
+        claim.id,
+        25_000,
+        60_000,
+        Number.isFinite(deadline) ? deadline : undefined,
+      );
+      if (!renewed.ok) return false;
+      stateSha = renewed.sha;
+      claim.until = renewed.until;
+      return true;
+    },
     persistBeforeSend: async (ledger) => {
       const saved = compareAndSwapDiscoveryState(repo, stateSha, { ledger, claim });
       if (!saved.ok) return false;
@@ -272,42 +286,34 @@ try {
     },
   });
   if (cycle.held) {
-    const last = cycle.results.at(-1);
-    if (last && cycle.receiptPending) {
-      console.log(JSON.stringify({
-        attempted: cycle.results,
-        receiptPersisted: false,
-        ownershipPending: cycle.ownershipPending ?? [],
-      }));
-      console.log(`A ${last.provider} call for ${last.url} returned ${last.status}, but the receipt was not persisted. The earlier reservation stays ambiguous and must not be repeated. This is not exactly-once delivery.`);
-    } else if (cycle.unsent || cycle.reservedUnsent) {
-      const missed = cycle.unsent ?? cycle.reservedUnsent;
+    const report = discoveryHoldReport(cycle);
+    if (cycle.unsent || cycle.reservedUnsent) {
       const released = compareAndSwapDiscoveryState(repo, stateSha, { ledger: cycle.ledger, claim: null });
       const shared = released.ok ? publishSharedState(stateSha) : "failed" as const;
+      const claimReleased = shared === "shared" || shared === "local";
+      const reservationStuck = !claimReleased && Boolean(cycle.reservedUnsent);
       const accepted = cycle.results.filter((result) => result.status >= 200 && result.status < 300 && result.status !== 202);
-      const reservationRemains = Boolean(missed && cycle.ledger.receipts.some((receipt) => receipt.provider === missed.provider && receipt.url === missed.url && receipt.outcome === "ambiguous"));
-      const reason = cycle.unsent
-        ? "was not stored, so that notification was not sent"
-        : reservationRemains
-          ? "stays ambiguous because a request may already have left this run, and it will not be repeated automatically"
-          : "was released because the request had not been sent, so the notification remains pending";
+      const detail = reservationStuck && cycle.reservedUnsent
+        ? `${report.partial ? `Partial completion: ${accepted.length} notification${accepted.length === 1 ? "" : "s"} accepted. ` : ""}The reservation for ${cycle.reservedUnsent.provider} ${cycle.reservedUnsent.url} remains on the ledger because the release was not stored. The outcome is unknown and must not be repeated. This is not exactly-once delivery.`
+        : report.detail;
       console.log(JSON.stringify({
+        partial: report.partial,
+        outcome: reservationStuck ? "unknown" : report.outcome,
         accepted: accepted.map((result) => result.url),
-        failed: cycle.results.filter((result) => result.status === 401 || result.status === 403).map((result) => result.url),
-        pending: cycle.ownershipPending ?? [],
-        unsent: missed ? [`${missed.provider} ${missed.url}`] : [],
-        claimReleased: shared === "shared" || shared === "local",
+        claimReleased,
       }));
-      console.log(`The reservation for ${missed?.provider} ${missed?.url} ${reason}. ${accepted.length} earlier accepted notification${accepted.length === 1 ? "" : "s"} remain accepted. This is not exactly-once delivery.`);
+      console.log(detail);
     } else {
-      console.log("The lease was no longer valid before the next notification. Nothing was sent. This is not exactly-once delivery.");
+      console.log(JSON.stringify({ partial: report.partial, outcome: report.outcome, receiptPersisted: !cycle.receiptPending }));
+      console.log(report.detail);
     }
     process.exit(1);
   }
   const saved = compareAndSwapDiscoveryState(repo, stateSha, { ledger: cycle.ledger, claim: null });
   const shared = saved.ok ? publishSharedState(stateSha) : "failed" as const;
   const accepted = cycle.results.filter((result) => result.status >= 200 && result.status < 300 && result.status !== 202);
-  const failed = cycle.results.filter((result) => result.status === 401 || result.status === 403 || result.status === 0);
+  const failed = cycle.results.filter((result) => result.status === 401 || result.status === 403);
+  const unknown = cycle.results.filter((result) => result.status === 0);
   const pending = cycle.results.filter((result) => result.status === 202 || result.status === 429 || result.status >= 500);
   console.log(JSON.stringify({
     baselined: cycle.baselined,
@@ -320,6 +326,7 @@ try {
     googleUnavailable,
     accepted: accepted.map((result) => `${result.provider} ${result.url}`),
     failed: failed.map((result) => `${result.provider} ${result.url}`),
+    unknown: unknown.map((result) => `${result.provider} ${result.url}`),
     pending: pending.map((result) => `${result.provider} ${result.url}`),
     unsent: googleUnavailable ? cycle.plan.indexingApi.map((operation) => `google-indexing ${operation.url}`) : [],
     ownershipPending: cycle.ownershipPending ?? [],
