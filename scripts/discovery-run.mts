@@ -16,6 +16,22 @@ import {
 } from "../src/lib/discovery-git.ts";
 
 const startedAt = Date.now();
+const operation = process.env.DISCOVERY_OPERATION?.trim() || "reconcile";
+
+function suppliedAccessToken() {
+  const token = process.env.GOOGLE_INDEXING_ACCESS_TOKEN?.trim() ?? "";
+  if (!/^[A-Za-z0-9._~+/=-]{20,4096}$/.test(token)) return "";
+  return token;
+}
+
+if (operation === "authenticate") {
+  const serviceAccount = process.env.GOOGLE_INDEXING_SERVICE_ACCOUNT?.trim() ?? "";
+  const authenticated = serviceAccount.length === 0 && suppliedAccessToken().length > 0;
+  console.log(JSON.stringify({ operation: "authenticate", sent: false, authenticated }));
+  if (!authenticated) console.log("Authentication did not succeed. Nothing was sent.");
+  process.exit(authenticated ? 0 : 1);
+}
+
 const repo = process.env.DISCOVERY_STATE_REPO?.trim();
 if (!repo) {
   console.log("Discovery state repository is not configured. Nothing was sent.");
@@ -23,7 +39,6 @@ if (!repo) {
 }
 
 const expectedRelease = process.env.DISCOVERY_EXPECTED_RELEASE?.trim() ?? "";
-const operation = process.env.DISCOVERY_OPERATION?.trim() || "reconcile";
 if (!["reconcile", "establish", "inspect", "recover"].includes(operation)) {
   console.log("The discovery operation was not recognised. Nothing was sent.");
   process.exit(1);
@@ -173,10 +188,13 @@ let googleToken: string | undefined;
 let googleUnavailable = false;
 if (googleIndexingEnabled()) {
   try {
-    if (process.env.GOOGLE_INDEXING_SERVICE_ACCOUNT?.trim()) {
-      googleToken = await googleAccessTokenFromServiceAccount(process.env.GOOGLE_INDEXING_SERVICE_ACCOUNT);
+    const accessToken = suppliedAccessToken();
+    if (accessToken) {
+      googleToken = accessToken;
     } else if (process.env.GOOGLE_INDEXING_ACCESS_TOKEN?.trim()) {
-      googleToken = process.env.GOOGLE_INDEXING_ACCESS_TOKEN.trim();
+      googleUnavailable = true;
+    } else if (process.env.GOOGLE_INDEXING_SERVICE_ACCOUNT?.trim()) {
+      googleToken = await googleAccessTokenFromServiceAccount(process.env.GOOGLE_INDEXING_SERVICE_ACCOUNT);
     } else {
       googleUnavailable = true;
     }

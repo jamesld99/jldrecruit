@@ -1,7 +1,7 @@
 import { createServer } from "node:http";
 import { spawn, spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { acknowledgementFromJson, acknowledgeDiscoveryOwnership, discoveryRetryAt, runDiscoveryCycle, vacancyDiscoveryVersion } from "../src/lib/discovery.ts";
@@ -24,6 +24,11 @@ async function listen(handler: (request: import("node:http").IncomingMessage, re
   const address = server.address();
   if (!address || typeof address === "string") throw new Error("The synthetic provider did not bind");
   return { server, origin: `http://127.0.0.1:${address.port}` };
+}
+
+function stopServer(server: import("node:http").Server) {
+  server.closeAllConnections();
+  server.close();
 }
 
 function currentSnapshots() {
@@ -94,6 +99,33 @@ function runEntry(work: string, origin: string, extra: Record<string, string>) {
 }
 
 export async function proveDiscoveryEntry() {
+  const workflow = await readFile(join(root, ".github/workflows/search-notifications.yml"), "utf8");
+  const workflowRequirements = [
+    "google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093",
+    "token_format: access_token",
+    "access_token_scopes: https://www.googleapis.com/auth/indexing",
+    "access_token_lifetime: 600s",
+    "create_credentials_file: false",
+    "export_environment_variables: false",
+    "id-token: write",
+    "contents: write",
+    "projects/681777169129/locations/global/workloadIdentityPools/jld-recruit-github/providers/github-actions",
+    "jld-recruit-indexing@project-d074aff4-1ff1-48fb-a87.iam.gserviceaccount.com",
+    "github.repository == 'jamesld99/jldrecruit'",
+    "github.ref == 'refs/heads/main'",
+    "github.workflow_ref == 'jamesld99/jldrecruit/.github/workflows/search-notifications.yml@refs/heads/main'",
+    "inputs.operation == 'authenticate'",
+  ];
+  for (const requirement of workflowRequirements) {
+    if (!workflow.includes(requirement)) throw new Error(`The search notification workflow is missing ${requirement}`);
+  }
+  if (workflow.includes("pull_request:") || workflow.includes("credentials_json") || workflow.includes("GOOGLE_INDEXING_SERVICE_ACCOUNT") || workflow.includes("secrets.GOOGLE_INDEXING")) {
+    throw new Error("The search notification workflow accepts an untrusted trigger or a stored Google credential");
+  }
+  if ((workflow.match(/id-token: write/g) ?? []).length !== 2) {
+    throw new Error("id-token: write is not limited to the two jobs that request a Google token");
+  }
+
   const pages = discoveryPageRecords();
   for (const path of ["/about", "/how-it-works", "/insights"]) {
     if (!pages.some((page) => page.path === path)) throw new Error(`${path} is missing from discovery`);
@@ -384,7 +416,7 @@ export async function proveDiscoveryEntry() {
   if (!storedRetry || Date.parse(storedRetry) < started + 30_500) {
     throw new Error(`Retry-After was stored from the run start: ${storedRetry}`);
   }
-  retryOrigin.server.close();
+  stopServer(retryOrigin.server);
 
   posts.length = 0;
   const googleState = await pairedState(seededLedger());
@@ -397,6 +429,21 @@ export async function proveDiscoveryEntry() {
     throw new Error(`A Google authentication failure blocked IndexNow: ${googleRun.stdout}\n${googleRun.stderr}`);
   }
   if (readDiscoveryState(googleState.work)?.state.claim) throw new Error("A completed run left the discovery claim in place");
+
+  const postsBeforeToken = posts.length;
+  const tokenState = await pairedState(seededLedger());
+  const preferredToken = "synthetic-access-token-proof-value";
+  const preferred = await runEntry(tokenState.work, provider.origin, {
+    DISCOVERY_INDEXNOW: "on",
+    DISCOVERY_GOOGLE: "on",
+    DISCOVERY_GOOGLE_ORIGIN: provider.origin,
+    GOOGLE_INDEXING_ACCESS_TOKEN: preferredToken,
+    GOOGLE_INDEXING_SERVICE_ACCOUNT: "{",
+  });
+  posts.length = postsBeforeToken;
+  if (preferred.status !== 0 || !preferred.stdout.includes("\"googleUnavailable\":false") || preferred.stdout.includes(preferredToken) || preferred.stderr.includes(preferredToken)) {
+    throw new Error(`A short-lived token was not used ahead of a service-account key: ${preferred.stdout}\n${preferred.stderr}`);
+  }
 
   const quiet = await runEntry(googleState.work, provider.origin, {});
   if (quiet.status !== 0 || posts.length !== 1) throw new Error("Disabled providers sent a notification");
@@ -479,7 +526,7 @@ export async function proveDiscoveryEntry() {
   if (afterRecovery?.state.ledger.receipts.find((receipt) => receipt.version === "synthetic-kept")?.outcome !== "accepted") {
     throw new Error("Receipt recovery discarded an accepted receipt");
   }
-  setupOrigin.server.close();
+  stopServer(setupOrigin.server);
 
   const hang = await listen(() => {});
   const hangRepo = await mkdtemp(join(tmpdir(), "jld-hang-"));
@@ -494,8 +541,47 @@ export async function proveDiscoveryEntry() {
   delete process.env.DISCOVERY_GIT_TIMEOUT_MS;
   if (hung || elapsed > 4_000) throw new Error("A blocked git command was not bounded");
 
-  provider.server.close();
-  hang.server.close();
+  const authToken = "synthetic-access-token-proof-value";
+  const authWork = await mkdtemp(join(tmpdir(), "jld-auth-"));
+  let authRequests = 0;
+  const authOrigin = await listen(() => {
+    authRequests += 1;
+  });
+  const authenticated = await runEntry(authWork, authOrigin.origin, {
+    DISCOVERY_OPERATION: "authenticate",
+    GOOGLE_INDEXING_ACCESS_TOKEN: authToken,
+    DISCOVERY_GOOGLE: "on",
+    DISCOVERY_INDEXNOW: "on",
+    INDEXNOW_KEY: "local-proof-key",
+  });
+  if (authenticated.status !== 0 || authRequests !== 0 || !authenticated.stdout.includes("\"operation\":\"authenticate\"") || !authenticated.stdout.includes("\"sent\":false") || !authenticated.stdout.includes("\"authenticated\":true") || authenticated.stdout.includes(authToken) || authenticated.stderr.includes(authToken) || readDiscoveryState(authWork)) {
+    throw new Error(`Authentication mode contacted a provider or changed state: ${authenticated.stdout}\n${authenticated.stderr}`);
+  }
+  const missingToken = await runEntry(authWork, authOrigin.origin, { DISCOVERY_OPERATION: "authenticate" });
+  if (missingToken.status === 0 || authRequests !== 0 || !missingToken.stdout.includes("\"authenticated\":false") || !missingToken.stdout.includes("\"sent\":false")) {
+    throw new Error(`Authentication mode succeeded without a token: ${missingToken.stdout}`);
+  }
+  const rejectedKey = "synthetic-private-key-must-not-appear";
+  const keyed = await runEntry(authWork, authOrigin.origin, {
+    DISCOVERY_OPERATION: "authenticate",
+    GOOGLE_INDEXING_ACCESS_TOKEN: authToken,
+    GOOGLE_INDEXING_SERVICE_ACCOUNT: `{"private_key":"${rejectedKey}"}`,
+  });
+  if (keyed.status === 0 || authRequests !== 0 || keyed.stdout.includes(authToken) || keyed.stdout.includes(rejectedKey) || keyed.stderr.includes(rejectedKey) || !keyed.stdout.includes("\"sent\":false")) {
+    throw new Error("Authentication mode accepted a service-account key or printed a credential");
+  }
+  const ledgerBeforeAuth = await pairedState(seededLedger());
+  const ledgerSha = readDiscoveryState(ledgerBeforeAuth.work)?.sha;
+  const ledgerAuth = await runEntry(ledgerBeforeAuth.work, authOrigin.origin, {
+    DISCOVERY_OPERATION: "authenticate",
+    GOOGLE_INDEXING_ACCESS_TOKEN: authToken,
+  });
+  if (ledgerAuth.status !== 0 || authRequests !== 0 || readDiscoveryState(ledgerBeforeAuth.work)?.sha !== ledgerSha) {
+    throw new Error("Authentication mode changed an existing ledger");
+  }
+  stopServer(authOrigin.server);
+  stopServer(provider.server);
+  stopServer(hang.server);
   await rm(receipt.bare, { recursive: true, force: true });
   await rm(receipt.work, { recursive: true, force: true });
   await rm(remoteLease.bare, { recursive: true, force: true });
@@ -504,12 +590,18 @@ export async function proveDiscoveryEntry() {
   await rm(retryState.work, { recursive: true, force: true });
   await rm(googleState.bare, { recursive: true, force: true });
   await rm(googleState.work, { recursive: true, force: true });
+  await rm(tokenState.bare, { recursive: true, force: true });
+  await rm(tokenState.work, { recursive: true, force: true });
+  await rm(authWork, { recursive: true, force: true });
+  await rm(ledgerBeforeAuth.bare, { recursive: true, force: true });
+  await rm(ledgerBeforeAuth.work, { recursive: true, force: true });
   await rm(hangRepo, { recursive: true, force: true });
 }
 
 if (process.argv[1]?.includes("discovery-entry-check")) {
   proveDiscoveryEntry().then(() => {
     console.log("Discovery entry checks passed.");
+    process.exit(0);
   }).catch((error: unknown) => {
     console.error(error instanceof Error ? error.message : error);
     process.exit(1);
