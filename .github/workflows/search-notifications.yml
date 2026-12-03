@@ -1,10 +1,12 @@
 name: Search notifications
 
-# Disabled unless DISCOVERY_EXECUTION is exactly "on".
+# Disabled unless DISCOVERY_EXECUTION is exactly "on", except the authenticate
+# operation below. That operation only checks a short-lived Google token.
 # State stays on the discovery-state branch of this repository. This file does
 # not create that branch, a repository, a token, or a paid resource.
 # Both providers stay off unless their own variables are exactly "on".
 # Secrets are passed only as environment values. They are not used in if.
+# The access token output is masked by the Google auth action. Do not print it.
 on:
   schedule:
     - cron: "17 2,8,14,20 * * *"
@@ -19,7 +21,7 @@ on:
           - "preview"
           - "authorised"
       operation:
-        description: "reconcile, establish, inspect, or recover. Scheduled runs reconcile. Establish, inspect and recover make no provider call."
+        description: "reconcile, establish, inspect, recover, or authenticate. Scheduled runs reconcile. Establish, inspect, recover and authenticate make no provider submission."
         type: choice
         default: "reconcile"
         options:
@@ -27,6 +29,7 @@ on:
           - "establish"
           - "inspect"
           - "recover"
+          - "authenticate"
       receipt_action:
         description: "accept or retry. Used only when operation is recover. Accept records one investigated receipt. Retry authorises one later send."
         type: choice
@@ -47,15 +50,61 @@ on:
         type: string
         default: ""
 
+permissions:
+  contents: read
+
 concurrency:
   group: discovery-reconcile
   cancel-in-progress: false
 
 jobs:
+  authenticate:
+    if: >-
+      github.repository == 'jamesld99/jldrecruit' &&
+      github.ref == 'refs/heads/main' &&
+      github.workflow_ref == 'jamesld99/jldrecruit/.github/workflows/search-notifications.yml@refs/heads/main' &&
+      github.event_name == 'workflow_dispatch' &&
+      inputs.operation == 'authenticate'
+    permissions:
+      contents: read
+      id-token: write
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Authenticate to Google
+        id: google-auth
+        uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093
+        with:
+          project_id: project-d074aff4-1ff1-48fb-a87
+          workload_identity_provider: projects/681777169129/locations/global/workloadIdentityPools/jld-recruit-github/providers/github-actions
+          service_account: jld-recruit-indexing@project-d074aff4-1ff1-48fb-a87.iam.gserviceaccount.com
+          create_credentials_file: false
+          export_environment_variables: false
+          token_format: access_token
+          access_token_lifetime: 600s
+          access_token_scopes: https://www.googleapis.com/auth/indexing
+      - name: Confirm the short-lived token without sending
+        run: node --experimental-strip-types --import ./scripts/alias-register.mjs ./scripts/discovery-run.mts
+        env:
+          DISCOVERY_OPERATION: authenticate
+          GOOGLE_INDEXING_ACCESS_TOKEN: ${{ steps.google-auth.outputs.access_token }}
+
   notify:
-    if: vars.DISCOVERY_EXECUTION == 'on'
+    if: >-
+      github.repository == 'jamesld99/jldrecruit' &&
+      github.ref == 'refs/heads/main' &&
+      github.workflow_ref == 'jamesld99/jldrecruit/.github/workflows/search-notifications.yml@refs/heads/main' &&
+      vars.DISCOVERY_EXECUTION == 'on' &&
+      (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.operation != 'authenticate'))
     permissions:
       contents: write
+      id-token: write
     runs-on: ubuntu-latest
     timeout-minutes: 3
     steps:
@@ -67,6 +116,20 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
+      - name: Authenticate to Google
+        id: google-auth
+        if: vars.DISCOVERY_GOOGLE == 'on' && (github.event_name != 'workflow_dispatch' || inputs.operation == 'reconcile')
+        continue-on-error: true
+        uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093
+        with:
+          project_id: project-d074aff4-1ff1-48fb-a87
+          workload_identity_provider: projects/681777169129/locations/global/workloadIdentityPools/jld-recruit-github/providers/github-actions
+          service_account: jld-recruit-indexing@project-d074aff4-1ff1-48fb-a87.iam.gserviceaccount.com
+          create_credentials_file: false
+          export_environment_variables: false
+          token_format: access_token
+          access_token_lifetime: 600s
+          access_token_scopes: https://www.googleapis.com/auth/indexing
       - name: Fetch the notification state
         id: state
         run: |
@@ -104,8 +167,7 @@ jobs:
           DISCOVERY_INDEXNOW: ${{ vars.DISCOVERY_INDEXNOW }}
           DISCOVERY_GOOGLE: ${{ vars.DISCOVERY_GOOGLE }}
           INDEXNOW_KEY: ${{ secrets.INDEXNOW_KEY }}
-          GOOGLE_INDEXING_ACCESS_TOKEN: ${{ secrets.GOOGLE_INDEXING_ACCESS_TOKEN }}
-          GOOGLE_INDEXING_SERVICE_ACCOUNT: ${{ secrets.GOOGLE_INDEXING_SERVICE_ACCOUNT }}
+          GOOGLE_INDEXING_ACCESS_TOKEN: ${{ (github.event_name != 'workflow_dispatch' || inputs.operation == 'reconcile') && steps.google-auth.outputs.access_token || '' }}
           DISCOVERY_INITIAL_SUBMISSION: ${{ github.event_name == 'workflow_dispatch' && inputs.initial_submission || 'off' }}
           DISCOVERY_OPERATION: ${{ github.event_name == 'workflow_dispatch' && inputs.operation || 'reconcile' }}
           DISCOVERY_RECOVER_ACTION: ${{ github.event_name == 'workflow_dispatch' && inputs.receipt_action || '' }}
