@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { acknowledgementFromJson, acknowledgeDiscoveryOwnership, discoveryRetryAt, runDiscoveryCycle, vacancyDiscoveryVersion } from "../src/lib/discovery.ts";
 import { emptyLedger, readLedger } from "../src/lib/discovery-ledger.ts";
-import { compareAndSwapDiscoveryState, confirmRemoteLease, establishDiscoveryState, readDiscoveryState } from "../src/lib/discovery-git.ts";
+import { DISCOVERY_VERCEL_CONFIG, compareAndSwapDiscoveryState, confirmRemoteLease, establishDiscoveryState, readDiscoveryState } from "../src/lib/discovery-git.ts";
 import { discoveryPageRecords, hashDiscoveryParts, recruitmentDiscoveryParts, sharedDiscoveryChrome } from "../src/lib/discovery-pages.ts";
 import { getVacancies, londonDateString } from "../src/lib/vacancies.ts";
 import { recruitmentPages } from "../src/lib/recruitment-pages.ts";
@@ -59,6 +59,11 @@ async function pairedState(ledger: ReturnType<typeof seededLedger>) {
   git(work, ["init"]);
   git(work, ["remote", "add", "origin", bare]);
   establishDiscoveryState(work, ledger);
+  const tree = spawnSync("git", ["ls-tree", "--name-only", "refs/heads/discovery-state"], { cwd: work, encoding: "utf8" });
+  const config = spawnSync("git", ["show", "refs/heads/discovery-state:vercel.json"], { cwd: work, encoding: "utf8" });
+  if (tree.stdout !== "state.json\nvercel.json\n" || config.stdout !== DISCOVERY_VERCEL_CONFIG) {
+    throw new Error("A new ledger commit did not keep the Vercel exclusion beside state.json.");
+  }
   git(work, ["push", "origin", "refs/heads/discovery-state:refs/heads/discovery-state"]);
   return { bare, work };
 }
@@ -377,6 +382,8 @@ export async function proveDiscoveryEntry() {
     claim: { id: "worker-one", until: new Date(Date.now() + 90_000).toISOString() },
   });
   if (!claimed.ok) throw new Error("The lease fixture could not take its claim");
+  const updatedTree = spawnSync("git", ["ls-tree", "--name-only", claimed.sha], { cwd: remoteLease.work, encoding: "utf8" });
+  if (updatedTree.stdout !== "state.json\nvercel.json\n") throw new Error("A ledger update dropped the Vercel branch exclusion.");
   git(remoteLease.work, ["push", "origin", `refs/heads/discovery-state:refs/heads/discovery-state`]);
   process.env.DISCOVERY_STATE_REMOTE = "origin";
   if (!confirmRemoteLease(remoteLease.work, claimed.sha, "worker-one", 25_000)) {

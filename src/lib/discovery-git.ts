@@ -3,6 +3,13 @@ import type { DiscoveryLedger } from "@/lib/discovery-ledger";
 
 export const DISCOVERY_STATE_REF = "refs/heads/discovery-state";
 
+/**
+ * Vercel reads this file from the commit it is asked to deploy. The ledger
+ * branch has no website, so the exclusion has to travel with every new
+ * ledger commit. The next commit replaces the whole tree.
+ */
+export const DISCOVERY_VERCEL_CONFIG = '{"git":{"deploymentEnabled":{"discovery-state":false}}}\n';
+
 export type DiscoveryGitState = {
   ledger: DiscoveryLedger;
   claim: { id: string; until: string } | null;
@@ -93,10 +100,21 @@ export function readDiscoveryState(repo: string): { sha: string; state: Discover
   return { sha, state };
 }
 
+function storedBlob(repo: string, content: string) {
+  const blob = git(repo, ["hash-object", "-w", "--stdin"], content);
+  const sha = blob.stdout?.trim() ?? "";
+  if (blob.status !== 0 || !/^[0-9a-f]{40}$/.test(sha)) throw new Error("The discovery state could not be stored.");
+  return sha;
+}
+
 function writeCommit(repo: string, state: DiscoveryGitState, parent: string | null) {
-  const blob = git(repo, ["hash-object", "-w", "--stdin"], `${JSON.stringify(state)}\n`);
-  if (blob.status !== 0) throw new Error("The discovery state could not be stored.");
-  const tree = git(repo, ["mktree"], `100644 blob ${blob.stdout.trim()}\tstate.json\n`);
+  const stateBlob = storedBlob(repo, `${JSON.stringify(state)}\n`);
+  const configBlob = storedBlob(repo, DISCOVERY_VERCEL_CONFIG);
+  const tree = git(
+    repo,
+    ["mktree"],
+    `100644 blob ${stateBlob}\tstate.json\n100644 blob ${configBlob}\tvercel.json\n`,
+  );
   if (tree.status !== 0) throw new Error("The discovery state tree could not be stored.");
   const commitArgs = ["commit-tree", tree.stdout.trim(), "-m", "discovery state"];
   if (parent) commitArgs.push("-p", parent);
