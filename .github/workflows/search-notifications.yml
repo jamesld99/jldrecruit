@@ -7,6 +7,8 @@ name: Search notifications
 # Both providers stay off unless their own variables are exactly "on".
 # Secrets are passed only as environment values. They are not used in if.
 # The access token output is masked by the Google auth action. Do not print it.
+# checkout and setup-node are pinned to signed Node 24 releases.
+# The npm cache stays off. This workflow can write the ledger and request a token.
 on:
   schedule:
     - cron: "17 2,8,14,20 * * *"
@@ -71,11 +73,11 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 3
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
-          cache: npm
+          package-manager-cache: false
       - run: npm ci
       - name: Authenticate to Google
         id: google-auth
@@ -110,11 +112,11 @@ jobs:
     steps:
       - name: Record the job deadline
         run: echo "DISCOVERY_DEADLINE_MS=$(( $(date +%s) * 1000 + 150000 ))" >> "$GITHUB_ENV"
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
-          cache: npm
+          package-manager-cache: false
       - run: npm ci
       - name: Authenticate to Google
         id: google-auth
