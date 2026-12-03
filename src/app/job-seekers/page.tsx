@@ -11,7 +11,7 @@ import { getBreadcrumbSchema, getWebPageSchema } from "@/lib/schema";
 export const metadata = createMetadata({
   title: "Job Seekers",
   description:
-    "JLD Recruit Ltd helps skilled candidates find permanent roles in lift engineering, fire & security, gate & door, refrigeration and automotive & HGV sectors UK-wide. Free service — speak directly with James.",
+    "Permanent lift, fire & security, gate & door, refrigeration, automotive and HGV roles across England, Scotland, Wales and Northern Ireland. Speak with James.",
   path: "/job-seekers",
   keywords: [
     "automotive jobs UK",

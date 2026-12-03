@@ -45,7 +45,10 @@ function buildVehicleTechnicianLocation(
     location,
     region,
     metaTitle: `Vehicle Technician Recruitment ${location}`,
-    metaDescription: `Vehicle technician and MOT tester recruitment in ${location}, ${region}. JLD Recruit Ltd finds skilled mechanics and workshop staff for garages and motor groups.`,
+    metaDescription: `Vehicle technician and MOT tester recruitment in ${location}, ${region}. JLD Recruit Ltd finds skilled mechanics and workshop staff for garages and motor groups.`.replace(
+      /^(.{161,})$/,
+      `Vehicle technician and MOT tester recruitment in ${location}, ${region}. JLD Recruit Ltd finds mechanics and workshop staff for garages and motor groups.`
+    ),
     keywords: [
       `vehicle technician jobs ${location}`,
       `MOT tester recruitment ${location}`,

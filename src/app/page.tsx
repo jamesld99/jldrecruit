@@ -8,7 +8,7 @@ import { RecruitmentSolutions } from "@/components/RecruitmentSolutions";
 import { SchemaScript } from "@/components/SchemaScript";
 import { WhyChooseSection } from "@/components/WhyChooseSection";
 import { EnquiryForms } from "@/components/EnquiryForms";
-import { primarySectors, siteConfig } from "@/lib/constants";
+import { homepageMetaDescription, primarySectors, siteConfig } from "@/lib/constants";
 import { isEmployerDeliveryTest, isEnquiryFormAvailable, isLocalFormPreview } from "@/lib/enquiry";
 import { withFixtureRequest } from "@/lib/fixture-request";
 import { getGoogleReviewsDisplay } from "@/lib/google-reviews";
@@ -20,7 +20,7 @@ export const dynamic = "force-dynamic";
 
 export const metadata = createMetadata({
   title: "Engineering & Automotive Recruitment UK | JLD Recruit",
-  description: siteConfig.description,
+  description: homepageMetaDescription,
   path: "/",
   absoluteTitle: true,
 });

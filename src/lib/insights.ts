@@ -6,6 +6,7 @@ export type InsightSection = {
 export type InsightArticle = {
   slug: string;
   title: string;
+  metaTitle?: string;
   description: string;
   category: "Salary Guide" | "Recruitment Insight";
   planned: boolean;
@@ -19,7 +20,7 @@ const liftEngineerSalaryGuide: InsightSection[] = [
   {
     heading: "Typical lift engineer salaries in the UK (2026)",
     body:
-      "The National Careers Service profile for a lift engineer, which also covers lift service technicians and escalator engineers, shows £22,000 a year for a starter and £45,000 a year for an experienced worker. That figure was checked on 26 November 2026. It is one national profile for installation, service and repair together. It is not a separate average for service, installation or modernisation, and it is not a London rate.\n\nThese JLD Recruit adverts were on the site on 12 November 2026 and are the current examples while they remain open. The London lift service and call-out advert is £42,500 to £50,000. The North Wales and North West service advert is £40,000 to £45,000. The lift installation advert covering Liverpool, Manchester and Stoke is up to £50,000. The Midlands lift service manager advert starts from £50,000. Those are individual adverts, not a national average. Overtime and call-out pay are separate from the advertised basic figure.",
+      "The National Careers Service profile for a lift engineer, which also covers lift service technicians and escalator engineers, shows £22,000 a year for a starter and £45,000 a year for an experienced worker. That figure was checked on 26 November 2026. It is one national profile for installation, service and repair together. It is not a separate average for service, installation or modernisation, and it is not a London rate.\n\nThese JLD Recruit adverts were on the site on 12 November 2026 and are the current examples while they remain open. The London lift service and call-out advert is £42,500 to £50,000. The North Wales and North West service advert is £40,000 to £45,000. The lift installation advert covering Liverpool, Manchester and Stoke is up to £50,000. The Midlands lift service manager advert was closed on 3 December 2026. It had been advertised from £50,000 and is not a current vacancy. Those are individual adverts, not a national average. Overtime and call-out pay are separate from the advertised basic figure.",
   },
   {
     heading: "What drives pay differences",
@@ -240,6 +241,7 @@ const insightArticleRecords: InsightArticle[] = [
   {
     slug: "why-refrigeration-engineers-are-in-short-supply",
     title: "What Makes a Refrigeration Recruitment Brief Hard to Fill",
+    metaTitle: "Hard-to-Fill Refrigeration Recruitment Briefs",
     description:
       "What to put in a refrigeration or air conditioning brief, and which official sources do not establish a national shortage.",
     category: "Recruitment Insight",

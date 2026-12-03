@@ -22,7 +22,7 @@ export async function generateMetadata({ params }: Props) {
   if (!article) return {};
 
   return createMetadata({
-    title: article.title,
+    title: article.metaTitle ?? article.title,
     description: article.description,
     path: `/insights/${article.slug}`,
     noIndex: !isInsightPublished(article),

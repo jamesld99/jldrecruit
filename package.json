@@ -5,7 +5,7 @@
   "scripts": {
     "dev": "next dev",
     "dev:clean": "pkill -f 'next dev' 2>/dev/null; lsof -ti:3000,3001 | xargs kill -9 2>/dev/null; rm -rf .next && next dev",
-    "check": "node --experimental-strip-types --import ./scripts/alias-register.mjs ./scripts/seo-check.mts",
+    "check": "node --experimental-strip-types --import ./scripts/alias-register.mjs ./scripts/seo-check.mts && node --experimental-strip-types --import ./scripts/alias-register.mjs ./scripts/discovery-entry-check.mts",
     "build": "npm run check && next build",
     "start": "next start",
     "lint": "next lint"
@@ -25,7 +25,8 @@
     "js-yaml": "4.3.2",
     "brace-expansion@1": "1.1.22",
     "brace-expansion@5": "5.1.0",
-    "minimatch@10": "11.0.1"
+    "cross-spawn": "7.1.2",
+    "minimatch@10": "11.0.10"
   },
   "devDependencies": {
     "@eslint/eslintrc": "^3.3.1",

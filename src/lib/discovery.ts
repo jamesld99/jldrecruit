@@ -3,6 +3,7 @@ import { localQaAuthorised } from "@/lib/enquiry";
 import {
   emptyLedger,
   readLedger,
+  receiptKey,
   rememberReceipt,
   rollbackReceipts,
   writeLedger,
@@ -28,6 +29,7 @@ export type LiveJobCheck = {
   hasJobPosting: boolean;
   canonicalOk: boolean;
   robotsBlocked: boolean;
+  releaseOk?: boolean;
 };
 
 export type DiscoveryPlan = {
@@ -42,6 +44,8 @@ function canonicalUrl(path: string) {
   if (!path.startsWith("/") || path.startsWith("//") || path.includes("?")) {
     throw new Error("Discovery records must use a canonical site path.");
   }
+  // The homepage canonical is the origin. Other paths keep their slash.
+  if (path === "/") return CANONICAL_ORIGIN;
   return `${CANONICAL_ORIGIN}${path}`;
 }
 
@@ -57,13 +61,12 @@ export function dedupeDiscoveryRecords(records: DiscoveryRecord[]) {
 
 export function indexingOperation(record: DiscoveryRecord, live?: LiveJobCheck) {
   if (record.kind !== "job" || !record.path.startsWith("/jobs/")) return null;
-  if (!live) return null;
+  if (!live || live.status === 503 || live.releaseOk === false) return null;
+  if (record.action === "deleted" && (live.status === 404 || live.status === 410)) {
+    return live.releaseOk === true ? "URL_DELETED" as const : null;
+  }
   if (record.action === "updated" && live.status === 200 && live.hasJobPosting && !live.noindex && live.canonicalOk && !live.robotsBlocked) {
     return "URL_UPDATED" as const;
-  }
-  if (live.status === 503) return null;
-  if (record.action === "deleted" && (live.status === 404 || live.status === 410)) {
-    return "URL_DELETED" as const;
   }
   if (record.action === "deleted" && live.status === 200 && live.noindex && !live.hasJobPosting && live.canonicalOk) {
     return "URL_DELETED" as const;
@@ -72,8 +75,8 @@ export function indexingOperation(record: DiscoveryRecord, live?: LiveJobCheck) 
 }
 
 export function deletionIsConfirmed(live?: LiveJobCheck) {
-  if (!live || live.status === 503) return false;
-  if (live.status === 404 || live.status === 410) return true;
+  if (!live || live.status === 503 || live.releaseOk === false) return false;
+  if (live.status === 404 || live.status === 410) return live.releaseOk === true;
   return live.status === 200 && live.noindex && !live.hasJobPosting && live.canonicalOk;
 }
 
@@ -82,8 +85,8 @@ export function updateIsConfirmed(live?: LiveJobCheck) {
 }
 
 function responseCanBeNotified(record: DiscoveryRecord, live?: LiveJobCheck) {
-  if (!live || live.status === 503) return false;
-  if (record.action === "deleted" && (live.status === 404 || live.status === 410)) return true;
+  if (!live || live.status === 503 || live.releaseOk === false) return false;
+  if (record.action === "deleted" && (live.status === 404 || live.status === 410)) return live.releaseOk === true;
   if (!live.canonicalOk || live.robotsBlocked) return false;
   if (record.kind === "page") {
     return record.action === "deleted" ? deletionIsConfirmed(live) : live.status === 200 && !live.noindex;
@@ -149,7 +152,17 @@ export type DiscoverySendRequest = {
   version: string;
 };
 
-export type DiscoveryTransportResult = { status: number; retryAfterSeconds?: number };
+export type DiscoveryTransportResult = { status: number; retryAfterSeconds?: number; retryAt?: string };
+
+/** A numeric delay is counted from the response. An HTTP-date stays that absolute instant. */
+export function discoveryRetryAt(header: string | null, receivedAtMs: number) {
+  if (!header) return undefined;
+  const trimmed = header.trim();
+  if (/^\d+(\.\d+)?$/.test(trimmed)) return new Date(receivedAtMs + Number(trimmed) * 1000).toISOString();
+  const date = Date.parse(trimmed);
+  if (Number.isNaN(date)) return undefined;
+  return new Date(date).toISOString();
+}
 
 export type DiscoveryTransport = (request: DiscoverySendRequest) => Promise<DiscoveryTransportResult>;
 
@@ -218,7 +231,7 @@ export async function dispatchDiscovery(
       service: "indexnow",
       endpoint: INDEXNOW_ENDPOINT,
       body: indexNowBody(plan, options.indexNowKey),
-      version: plan.indexingApi.map((item) => item.version).join("|") || plan.indexNow.urlList.join("|"),
+      version: plan.indexNow.urlList.map((url) => plan.indexNow.versions[url] ?? url).join("\n"),
     });
   }
   for (const operation of plan.indexingApi) {
@@ -230,8 +243,6 @@ export async function dispatchDiscovery(
     });
   }
 
-  const sleep = options.sleep ?? ((ms: number) => new Promise((resolve) => setTimeout(resolve, ms)));
-  const maxAttempts = options.maxAttempts ?? 3;
   const results: { service: string; status: number }[] = [];
   let attempted = 0;
 
@@ -243,22 +254,20 @@ export async function dispatchDiscovery(
         ? request.body.urlList.join(",")
         : "";
     const type = typeof request.body.type === "string" ? request.body.type : request.service;
-    const key = `${request.service}|${url}|${type}|${version}`;
+    const key = JSON.stringify([request.service, url, type, version]);
     if (completedDiscoveryKeys.has(key)) continue;
+    const maxAttempts = options.maxAttempts ?? 1;
     let status = 0;
     for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
       attempted += 1;
-      let retryAfterSeconds: number | undefined;
       try {
         const response = await transport(request);
         status = response.status;
-        retryAfterSeconds = response.retryAfterSeconds;
       } catch {
-        status = 599;
+        status = 0;
       }
-      if (!shouldRetryDiscoveryStatus(status) || attempt === maxAttempts - 1) break;
-      const retryAfterMs = retryAfterSeconds ? Math.min(60_000, Math.max(0, retryAfterSeconds) * 1000) : retryDelayMs(attempt);
-      await sleep(retryAfterMs);
+      if (!shouldRetryDiscoveryStatus(status) && status !== 0) break;
+      if (attempt + 1 < maxAttempts && options.sleep) await options.sleep(retryDelayMs(attempt));
     }
     results.push({ service: request.service, status });
     if (status >= 200 && status < 300) completedDiscoveryKeys.add(key);
@@ -311,9 +320,79 @@ export type DiscoveryVacancy = {
   closingOn?: string;
   title: string;
   location: string;
+  region?: string;
   salary?: string;
+  workingHours?: string;
   summary: string;
+  overview?: string[];
+  responsibilities?: string[];
+  requirements?: string[];
+  benefits?: string[];
 };
+
+/** One provider publish per URL, per run. Google's default daily quota stays well above four runs at this cap. */
+export const DISCOVERY_SEND_CAP = 20;
+/** Live checks allowed while preparing one initial submission. */
+export const INITIAL_SUBMISSION_CHECK_CAP = 40;
+
+export type InitialCandidate = {
+  path: string;
+  url: string;
+  version: string;
+  eligible: boolean;
+  reason: string;
+};
+
+export function initialSubmissionVersion(vacancy: DiscoveryVacancy) {
+  return `initial-${vacancyDiscoveryVersion(vacancy)}`;
+}
+
+export function assessInitialCandidate(
+  vacancy: DiscoveryVacancy,
+  today: string,
+  live?: LiveJobCheck
+): InitialCandidate {
+  const path = `/jobs/${vacancy.slug}`;
+  let url = path;
+  try {
+    url = canonicalUrl(path);
+  } catch {
+    url = path;
+  }
+  const version = initialSubmissionVersion(vacancy);
+  const rejected = (reason: string): InitialCandidate => ({ path, url, version, eligible: false, reason });
+  if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(vacancy.slug) || vacancy.slug.startsWith("synthetic-")) {
+    return rejected("The URL is a fixture, a preview or not a public vacancy.");
+  }
+  if (vacancy.status !== "open") return rejected("The vacancy is not open.");
+  if (vacancy.closingOn && vacancy.closingOn < today) return rejected("The vacancy closing day has passed.");
+  if (!vacancy.overview?.length || !vacancy.responsibilities?.length || !vacancy.requirements?.length) {
+    return rejected("The vacancy is not a complete public advert.");
+  }
+  if (!live) return rejected("The live page was not checked.");
+  if (live.releaseOk !== true) return rejected("The live page is not the deployed release.");
+  if (!updateIsConfirmed(live)) return rejected("The live page is not an indexable JobPosting with a canonical URL.");
+  return { path, url, version, eligible: true, reason: "Eligible for a separately authorised initial submission." };
+}
+
+export function initialSubmissionCandidates(
+  vacancies: DiscoveryVacancy[],
+  today: string,
+  live: Record<string, LiveJobCheck> = {}
+) {
+  const seen = new Set<string>();
+  const candidates: InitialCandidate[] = [];
+  for (const vacancy of vacancies) {
+    const candidate = assessInitialCandidate(vacancy, today, live[ `/jobs/${vacancy.slug}` ]);
+    if (seen.has(candidate.url)) {
+      candidates.push({ ...candidate, eligible: false, reason: "The canonical URL is already in this submission." });
+      continue;
+    }
+    seen.add(candidate.url);
+    candidates.push(candidate);
+  }
+  return candidates;
+}
 
 export function vacancyDiscoveryVersion(vacancy: DiscoveryVacancy) {
   return [
@@ -322,8 +401,14 @@ export function vacancyDiscoveryVersion(vacancy: DiscoveryVacancy) {
     vacancy.closingOn ?? "",
     vacancy.title,
     vacancy.location,
+    vacancy.region ?? "",
     vacancy.salary ?? "",
+    vacancy.workingHours ?? "",
     vacancy.summary,
+    ...(vacancy.overview ?? []),
+    ...(vacancy.responsibilities ?? []),
+    ...(vacancy.requirements ?? []),
+    ...(vacancy.benefits ?? []),
   ].join("|");
 }
 
@@ -364,7 +449,11 @@ export function recordsFromVacancies(
   }
 
   for (const earlier of previous) {
-    if (current.some((vacancy) => vacancy.slug === earlier.slug) || earlier.state !== "open") continue;
+    if (current.some((vacancy) => vacancy.slug === earlier.slug)) continue;
+    if (earlier.state !== "open") {
+      next.push(earlier);
+      continue;
+    }
     const generation = earlier.generation + 1;
     records.push({
       path: earlier.path,
@@ -380,28 +469,99 @@ export function recordsFromVacancies(
 
 export function recordsFromPages(
   current: { path: string; hash: string }[],
-  previous: { path: string; hash: string }[]
+  previous: { path: string; hash: string; generation?: number; pendingRemoval?: boolean }[]
 ) {
   const records: DiscoveryRecord[] = [];
-  const next: { path: string; hash: string }[] = [];
+  const next: { path: string; hash: string; generation: number; pendingRemoval?: boolean }[] = [];
   for (const page of current) {
     if (!page.path.startsWith("/") || page.path.startsWith("//") || page.path.includes("?")) continue;
     const earlier = previous.find((item) => item.path === page.path);
-    next.push(page);
-    if (!earlier) records.push({ path: page.path, kind: "page", action: "updated", version: `published-${page.hash}` });
-    else if (earlier.hash !== page.hash) records.push({ path: page.path, kind: "page", action: "updated", version: `updated-${page.hash}` });
+    const generation = !earlier ? 1 : earlier.hash === page.hash ? earlier.generation ?? 1 : (earlier.generation ?? 1) + 1;
+    next.push({ path: page.path, hash: page.hash, generation });
+    if (!earlier) records.push({ path: page.path, kind: "page", action: "updated", version: `published-${generation}-${page.hash}` });
+    else if (earlier.hash !== page.hash) records.push({ path: page.path, kind: "page", action: "updated", version: `updated-${generation}-${page.hash}` });
   }
   for (const earlier of previous) {
     if (current.some((page) => page.path === earlier.path)) continue;
-    records.push({ path: earlier.path, kind: "page", action: "deleted", version: `removed-${earlier.hash}` });
+    const generation = earlier.pendingRemoval ? earlier.generation ?? 1 : (earlier.generation ?? 1) + 1;
+    records.push({ path: earlier.path, kind: "page", action: "deleted", version: `removed-${generation}-${earlier.hash}` });
+    next.push({ path: earlier.path, hash: earlier.hash, generation, pendingRemoval: true });
   }
   return { records, next };
+}
+
+export function acknowledgeDiscoveryOwnership(
+  ledger: DiscoveryLedger,
+  target: { provider: DiscoveryReceipt["provider"]; url: string; version: string }
+) {
+  const receipt = ledger.receipts.find((item) => (
+    item.provider === target.provider && item.url === target.url && item.version === target.version && item.outcome === "ownership-pending"
+  ));
+  if (!receipt) return ledger;
+  return rememberReceipt(ledger, { ...receipt, outcome: "accepted" });
+}
+
+export type ReceiptRecovery = {
+  provider: DiscoveryReceipt["provider"];
+  url: string;
+  version: string;
+  action: "accept" | "retry";
+};
+
+/** Changes one receipt. Accept records it without sending. Retry removes only that receipt. */
+export function recoverDiscoveryReceipt(ledger: DiscoveryLedger, target: ReceiptRecovery): DiscoveryLedger {
+  const receipt = ledger.receipts.find((item) => (
+    item.provider === target.provider && item.url === target.url && item.version === target.version
+  ));
+  if (!receipt) throw new Error("That provider, URL and version are not in the ledger.");
+  if (target.action === "accept") {
+    if (receipt.outcome !== "ownership-pending" && receipt.outcome !== "ambiguous") {
+      throw new Error("Only an ownership check or an investigated ambiguous receipt can be recorded as accepted.");
+    }
+    const { nextAttemptAt: _removed, ...kept } = receipt;
+    void _removed;
+    return rememberReceipt(ledger, { ...kept, outcome: "accepted" });
+  }
+  if (target.action === "retry") {
+    if (receipt.outcome !== "rejected" && receipt.outcome !== "ambiguous") {
+      throw new Error("Only a rejected or ambiguous receipt can be authorised for one later retry.");
+    }
+    return {
+      ...ledger,
+      receipts: ledger.receipts.filter((item) => receiptKey(item) !== receiptKey(receipt)),
+    };
+  }
+  throw new Error("Recovery must accept or retry one receipt.");
+}
+
+/** Job versions contain "|" so an acknowledgement is JSON, not a split string. */
+export function acknowledgementFromJson(ledger: DiscoveryLedger, raw: string) {
+  const parsed = JSON.parse(raw) as { provider?: string; url?: string; version?: string; action?: string };
+  if ((parsed.provider !== "indexnow" && parsed.provider !== "google-indexing") || !parsed.url || !parsed.version) {
+    throw new Error("A discovery acknowledgement must name the provider, URL and version.");
+  }
+  if (!parsed.action) {
+    return acknowledgeDiscoveryOwnership(ledger, {
+      provider: parsed.provider,
+      url: parsed.url,
+      version: parsed.version,
+    });
+  }
+  if (parsed.action !== "accept" && parsed.action !== "retry") {
+    throw new Error("Recovery must accept or retry one receipt.");
+  }
+  return recoverDiscoveryReceipt(ledger, {
+    provider: parsed.provider,
+    url: parsed.url,
+    version: parsed.version,
+    action: parsed.action,
+  });
 }
 
 export function parseLiveDocument(status: number, body: string, robotsHeader = ""): LiveJobCheck {
   const htmlNoindex = /name="robots"[^>]*content="[^"]*noindex/i.test(body) || /content="[^"]*noindex[^"]*"[^>]*name="robots"/i.test(body);
   const noindex = htmlNoindex || /noindex/i.test(robotsHeader);
-  const canonical = body.match(/rel="canonical" href="(https:\/\/www\.jldrecruit\.co\.uk\/[^"]*)"/);
+  const canonical = body.match(/rel="canonical" href="(https:\/\/www\.jldrecruit\.co\.uk[^"]*)"/);
   return {
     status,
     noindex,
@@ -419,24 +579,29 @@ export function googleIndexingEnabled() {
   return process.env.DISCOVERY_GOOGLE === "on";
 }
 
-function retryAfterSeconds(header: string | null) {
-  if (!header) return undefined;
-  const seconds = Number(header);
-  if (Number.isFinite(seconds)) return seconds;
-  const date = Date.parse(header);
-  if (Number.isNaN(date)) return undefined;
-  return Math.max(0, Math.ceil((date - Date.now()) / 1000));
+function loopbackOverride(value: string | undefined) {
+  if (!value) return undefined;
+  try {
+    const url = new URL(value);
+    if (url.hostname !== "127.0.0.1" && url.hostname !== "localhost" && url.hostname !== "::1") return undefined;
+    return url.origin;
+  } catch {
+    return undefined;
+  }
 }
 
 export function createIndexNowTransport(fetchImpl: typeof fetch = fetch): DiscoveryTransport {
   return async (request) => {
-    const response = await fetchImpl(request.endpoint, {
+    const override = loopbackOverride(process.env.DISCOVERY_INDEXNOW_ORIGIN);
+    const endpoint = override ? `${override}/indexnow` : request.endpoint;
+    const response = await fetchImpl(endpoint, {
       method: "POST",
       headers: { "content-type": "application/json; charset=utf-8" },
       body: JSON.stringify(request.body),
       signal: AbortSignal.timeout(8000),
     });
-    return { status: response.status, retryAfterSeconds: retryAfterSeconds(response.headers.get("retry-after")) };
+    const receivedAtMs = Date.now();
+    return { status: response.status, retryAt: discoveryRetryAt(response.headers.get("retry-after"), receivedAtMs) };
   };
 }
 
@@ -459,6 +624,7 @@ export async function googleAccessTokenFromServiceAccount(serviceAccountJson: st
     method: "POST",
     headers: { "content-type": "application/x-www-form-urlencoded" },
     body: new URLSearchParams({ grant_type: "urn:ietf:params:oauth:grant-type:jwt-bearer", assertion }),
+    signal: AbortSignal.timeout(8000),
   });
   if (!response.ok) throw new Error("Google did not issue an access token.");
   const payload = (await response.json()) as { access_token?: string };
@@ -471,7 +637,9 @@ export function createGoogleIndexingTransport(
   fetchImpl: typeof fetch = fetch
 ): DiscoveryTransport {
   return async (request) => {
-    const response = await fetchImpl(request.endpoint, {
+    const override = loopbackOverride(process.env.DISCOVERY_GOOGLE_ORIGIN);
+    const endpoint = override ? `${override}/google-indexing` : request.endpoint;
+    const response = await fetchImpl(endpoint, {
       method: "POST",
       headers: {
         authorization: `Bearer ${accessToken}`,
@@ -480,44 +648,31 @@ export function createGoogleIndexingTransport(
       body: JSON.stringify(request.body),
       signal: AbortSignal.timeout(8000),
     });
-    return { status: response.status, retryAfterSeconds: retryAfterSeconds(response.headers.get("retry-after")) };
+    const receivedAtMs = Date.now();
+    return { status: response.status, retryAt: discoveryRetryAt(response.headers.get("retry-after"), receivedAtMs) };
   };
 }
 
 export async function fetchCanonicalLive(path: string, fetchImpl: typeof fetch = fetch): Promise<LiveJobCheck> {
-  const response = await fetchImpl(canonicalUrl(path), {
+  const liveOrigin = loopbackOverride(process.env.DISCOVERY_LIVE_ORIGIN);
+  const response = await fetchImpl(liveOrigin ? `${liveOrigin}${path}` : canonicalUrl(path), {
     method: "GET",
     redirect: "manual",
     headers: { accept: "text/html" },
     signal: AbortSignal.timeout(8000),
   });
-  const body = response.status === 200 ? await response.text() : "";
-  return parseLiveDocument(response.status, body, response.headers.get("x-robots-tag") ?? "");
-}
-
-async function sendWithRetry(
-  request: DiscoverySendRequest,
-  transport: DiscoveryTransport,
-  sleep: (ms: number) => Promise<void>,
-  maxAttempts: number
-) {
-  let status = 0;
-  let attempts = 0;
-  for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
-    attempts += 1;
-    let retryAfterSeconds: number | undefined;
-    try {
-      const response = await transport(request);
-      status = response.status;
-      retryAfterSeconds = response.retryAfterSeconds;
-    } catch {
-      status = 599;
-    }
-    if (!shouldRetryDiscoveryStatus(status) || attempt === maxAttempts - 1) break;
-    const delay = retryAfterSeconds ? Math.min(60_000, Math.max(0, retryAfterSeconds) * 1000) : retryDelayMs(attempt);
-    await sleep(delay);
-  }
-  return { status, attempts };
+  const body = response.status === 200 || response.status === 404 || response.status === 410 ? await response.text() : "";
+  const parsed = parseLiveDocument(response.status, body, response.headers.get("x-robots-tag") ?? "");
+  const expectedRelease = process.env.DISCOVERY_EXPECTED_RELEASE?.trim();
+  const servedRelease = body.match(/name="jld-release" content="([^"]+)"/)?.[1];
+  const releaseOk = Boolean(expectedRelease) && servedRelease === expectedRelease;
+  if (response.status !== 200) return { ...parsed, releaseOk };
+  const canonical = body.match(/rel="canonical" href="(https:\/\/www\.jldrecruit\.co\.uk[^"]*)"/)?.[1];
+  return {
+    ...parsed,
+    canonicalOk: canonical === canonicalUrl(path),
+    releaseOk,
+  };
 }
 
 export async function runDiscoveryCycle(options: {
@@ -534,8 +689,17 @@ export async function runDiscoveryCycle(options: {
   sleep?: (ms: number) => Promise<void>;
   maxAttempts?: number;
   now?: string;
+  persistBeforeSend?: (ledger: DiscoveryLedger) => Promise<boolean>;
+  stillOwner?: () => Promise<boolean>;
+  budgetMs?: number;
+  liveCheckCap?: number;
+  providers?: { indexNow?: boolean; google?: boolean };
   establish?: boolean;
   pages?: { path: string; hash: string }[];
+  /** preview lists the backlog and sends nothing. authorised sends only that backlog. */
+  initialSubmission?: "preview" | "authorised";
+  /** Test hook. Production uses INITIAL_SUBMISSION_CHECK_CAP. */
+  initialCheckCap?: number;
 }) {
   const started = options.ledger ?? (options.ledgerPath ? await readLedger(options.ledgerPath) : emptyLedger());
   if (!started.baselined) {
@@ -568,112 +732,383 @@ export async function runDiscoveryCycle(options: {
   }
   const plannedRecords = recordsFromVacancies(options.vacancies, started.vacancies, options.today);
   const pagePlan = options.pages ? recordsFromPages(options.pages, started.pages) : { records: [], next: started.pages };
-  const pending = [...plannedRecords.records, ...pagePlan.records];
+  const indexNowSelected = options.providers ? options.providers.indexNow === true : Boolean(options.indexNow);
+  const googleSelected = options.providers ? options.providers.google === true : Boolean(options.google);
+  const providerOn = (provider: "indexnow" | "google-indexing") => (
+    provider === "indexnow" ? indexNowSelected : googleSelected
+  );
+  const owedRecords = started.vacancies.flatMap((snapshot) => (snapshot.owed ?? []).flatMap((obligation) => {
+    if (!providerOn(obligation.provider)) return [];
+    if (plannedRecords.records.some((record) => record.path === snapshot.path)) return [];
+    return [{ path: snapshot.path, kind: "job" as const, action: obligation.action, version: obligation.version }];
+  }));
+  const pending = [...plannedRecords.records, ...pagePlan.records, ...owedRecords];
   const live: Record<string, LiveJobCheck> = { ...(options.live ?? {}) };
 
+  const startedAtMs = Date.now();
+  const budgetMs = options.budgetMs ?? 90_000;
+  const liveCap = options.liveCheckCap ?? 10;
+  let liveChecks = 0;
+  const withinBudget = () => Date.now() - startedAtMs < budgetMs;
+  const cursorIndex = started.cursor ? pending.findIndex((record) => record.path === started.cursor) : -1;
+  const checkOrder = cursorIndex >= 0 ? [...pending.slice(cursorIndex + 1), ...pending.slice(0, cursorIndex + 1)] : pending;
+  let cursor = started.cursor;
+
   if (options.fetchLive) {
-    for (const record of pending) {
-      if (!live[record.path]) live[record.path] = await options.fetchLive(record.path);
+    for (const record of checkOrder) {
+      if (liveChecks >= liveCap || !withinBudget()) break;
+      if (!live[record.path]) {
+        live[record.path] = await options.fetchLive(record.path);
+        liveChecks += 1;
+      }
+      cursor = record.path;
     }
   }
 
   const plan = planDiscovery(pending, live);
-  const sleep = options.sleep ?? (async () => {});
-  const maxAttempts = options.maxAttempts ?? 3;
   const receivedAt = options.now ?? "1970-01-01T00:00:00.000Z";
   let ledger = started;
   const results: { provider: string; url: string; status: number }[] = [];
   let attempted = 0;
 
   const canSend = options.allowSend === true && Boolean(options.ledgerPath) && started.baselined;
+  const receiptBlocksSend = (receipt: DiscoveryLedger["receipts"][number]) => {
+    if (receipt.outcome === "retry") return Boolean(receipt.nextAttemptAt && receipt.nextAttemptAt > receivedAt);
+    return true;
+  };
 
-  if (canSend && indexNowEnabled() && options.indexNow && options.indexNowKey) {
-    const pendingUrls = plan.indexNow.urlList.filter((url) => {
-      const version = plan.indexNow.versions[url];
-      if (!version) return false;
-      return !ledger.receipts.some((receipt) => {
-        if (receipt.provider !== "indexnow" || receipt.url !== url || receipt.version !== version) return false;
-        if (receipt.outcome === "retry") return Boolean(receipt.nextAttemptAt && receipt.nextAttemptAt > receivedAt);
-        return true;
-      });
+  const pendingUrls = canSend && indexNowSelected && options.indexNow && options.indexNowKey
+    ? plan.indexNow.urlList.filter((url) => {
+        const version = plan.indexNow.versions[url];
+        if (!version) return false;
+        return !ledger.receipts.some((receipt) => {
+          if (receipt.provider !== "indexnow" || receipt.url !== url || receipt.version !== version) return false;
+          return receiptBlocksSend(receipt);
+        });
+      })
+    : [];
+  const googlePending = canSend && googleSelected && options.google
+    ? plan.indexingApi.filter((operation) => !ledger.receipts.some((receipt) => {
+        if (receipt.provider !== "google-indexing" || receipt.url !== operation.url || receipt.version !== operation.version) return false;
+        return receiptBlocksSend(receipt);
+      }))
+    : [];
+  if (cursor) ledger = { ...ledger, cursor };
+  const owned = async () => !options.stillOwner || (await options.stillOwner());
+  let held = false;
+  let unsent: { provider: "indexnow" | "google-indexing"; url: string } | null = null;
+  let reservedUnsent: { provider: "indexnow" | "google-indexing"; url: string } | null = null;
+  let failedAfterSend = false;
+
+  async function sendOne(
+    provider: "indexnow" | "google-indexing",
+    url: string,
+    version: string,
+    type: string,
+    request: DiscoverySendRequest,
+    transport: DiscoveryTransport
+  ) {
+    if (!withinBudget() || !version) return "deferred" as const;
+    if (!(await owned())) return "held" as const;
+    const beforeReservation = ledger;
+    const reserved = rememberReceipt(ledger, {
+      provider,
+      url,
+      type,
+      version,
+      status: 0,
+      outcome: "ambiguous",
+      receivedAt,
     });
-    if (pendingUrls.length > 0) {
-      const request: DiscoverySendRequest = {
-        service: "indexnow",
-        endpoint: INDEXNOW_ENDPOINT,
-        body: indexNowBody({ ...plan, indexNow: { ...plan.indexNow, urlList: pendingUrls } }, options.indexNowKey),
-        version: pendingUrls.map((url) => plan.indexNow.versions[url]).join("|"),
-      };
-      const sent = await sendWithRetry(request, options.indexNow, sleep, maxAttempts);
-      attempted += sent.attempts;
-      for (const url of pendingUrls) {
-        results.push({ provider: "indexnow", url, status: sent.status });
-        if (sent.status === 202 || (sent.status >= 200 && sent.status < 300) || shouldRetryDiscoveryStatus(sent.status)) {
-          ledger = rememberReceipt(ledger, {
-            provider: "indexnow",
-            url,
-            type: "indexnow",
-            version: plan.indexNow.versions[url],
-            status: sent.status,
-            outcome: sent.status === 202 ? "ownership-pending" : sent.status >= 200 && sent.status < 300 ? "accepted" : "retry",
-            nextAttemptAt: shouldRetryDiscoveryStatus(sent.status) ? new Date(Date.parse(receivedAt) + 2000).toISOString() : undefined,
-            receivedAt,
-          });
-        }
+    if (options.persistBeforeSend && !(await options.persistBeforeSend(reserved))) {
+      unsent = { provider, url };
+      return "held" as const;
+    }
+    ledger = reserved;
+    if (!(await owned())) {
+      ledger = beforeReservation;
+      return "reserved" as const;
+    }
+
+    let status = 0;
+    let retryAfterSeconds: number | undefined;
+    let responseRetryAt: string | undefined;
+    try {
+      const response = await transport(request);
+      status = response.status;
+      retryAfterSeconds = response.retryAfterSeconds;
+      responseRetryAt = response.retryAt;
+      attempted += 1;
+    } catch {
+      results.push({ provider, url, status: 0 });
+      return "ambiguous" as const;
+    }
+
+    const maxAttempts = options.maxAttempts ?? 1;
+    let attempt = 1;
+    while (shouldRetryDiscoveryStatus(status) && attempt < maxAttempts && options.sleep) {
+      const waitMs = retryAfterSeconds && retryAfterSeconds > 0 ? retryAfterSeconds * 1000 : retryDelayMs(attempt);
+      if (waitMs > 60_000 || !withinBudget()) break;
+      await options.sleep(waitMs);
+      if (!(await owned())) return "reserved" as const;
+      attempt += 1;
+      attempted += 1;
+      try {
+        const response = await transport(request);
+        status = response.status;
+        retryAfterSeconds = response.retryAfterSeconds;
+        responseRetryAt = response.retryAt;
+      } catch {
+        results.push({ provider, url, status: 0 });
+        return "ambiguous" as const;
       }
     }
+
+    let outcome: DiscoveryLedger["receipts"][number]["outcome"] = "ambiguous";
+    let nextAttemptAt: string | undefined;
+    if (provider === "indexnow" && status === 202) outcome = "ownership-pending";
+    else if (status >= 200 && status < 300) outcome = "accepted";
+    else if (status === 400 || status === 401 || status === 403 || status === 422) outcome = "rejected";
+    else if (status === 429 || status >= 500) {
+      outcome = "retry";
+      const seconds = retryAfterSeconds && retryAfterSeconds > 0 ? retryAfterSeconds : 2;
+      nextAttemptAt = responseRetryAt ?? new Date(Date.parse(receivedAt) + seconds * 1000).toISOString();
+    }
+    ledger = rememberReceipt(ledger, {
+      provider,
+      url,
+      type,
+      version,
+      status,
+      outcome,
+      nextAttemptAt,
+      receivedAt,
+    });
+    results.push({ provider, url, status });
+    if (options.persistBeforeSend && !(await options.persistBeforeSend(ledger))) {
+      failedAfterSend = true;
+      return "unpersisted" as const;
+    }
+    return outcome;
   }
 
-  if (canSend && googleIndexingEnabled() && options.google) {
-    for (const operation of plan.indexingApi) {
-      if (ledger.receipts.some((receipt) => receipt.provider === "google-indexing" && receipt.url === operation.url && receipt.version === operation.version && receipt.outcome === "accepted")) {
+  if (options.initialSubmission) {
+    const checked: Record<string, LiveJobCheck> = { ...(options.live ?? {}) };
+    const checkCap = options.initialCheckCap ?? INITIAL_SUBMISSION_CHECK_CAP;
+    let checks = 0;
+    const startAt = started.initialCursor
+      ? options.vacancies.findIndex((vacancy) => `/jobs/${vacancy.slug}` === started.initialCursor)
+      : -1;
+    const ordered = startAt >= 0
+      ? [...options.vacancies.slice(startAt + 1), ...options.vacancies.slice(0, startAt + 1)]
+      : options.vacancies;
+    let initialCursor = started.initialCursor;
+    const alreadyRecorded = (vacancy: DiscoveryVacancy) => {
+      const url = canonicalUrl(`/jobs/${vacancy.slug}`);
+      const version = initialSubmissionVersion(vacancy);
+      const needed = [
+        indexNowSelected ? "indexnow" as const : null,
+        googleSelected ? "google-indexing" as const : null,
+      ].filter((provider) => provider !== null);
+      if (needed.length === 0) return false;
+      return needed.every((provider) => ledger.receipts.some((receipt) => {
+        if (receipt.provider !== provider || receipt.url !== url || receipt.version !== version) return false;
+        return receiptBlocksSend(receipt);
+      }));
+    };
+    for (const vacancy of ordered) {
+      const path = `/jobs/${vacancy.slug}`;
+      if (alreadyRecorded(vacancy) || checked[path]) {
+        initialCursor = path;
         continue;
       }
-      const waiting = ledger.receipts.find((receipt) => receipt.provider === "google-indexing" && receipt.url === operation.url && receipt.version === operation.version && receipt.outcome === "retry");
-      if (waiting?.nextAttemptAt && waiting.nextAttemptAt > receivedAt) continue;
-      const request: DiscoverySendRequest = {
-        service: "google-indexing",
-        endpoint: INDEXING_ENDPOINT,
-        body: indexingApiBody(operation),
-        version: operation.version,
+      if (!options.fetchLive || checks >= checkCap || !withinBudget()) break;
+      checked[path] = await options.fetchLive(path);
+      checks += 1;
+      initialCursor = path;
+    }
+    ledger = { ...ledger, ...(initialCursor ? { initialCursor } : {}) };
+    const preview = initialSubmissionCandidates(options.vacancies, options.today, checked);
+    const eligible = preview.filter((candidate) => candidate.eligible);
+    if (options.initialSubmission === "preview" || !canSend) {
+      if (options.ledgerPath) await writeLedger(options.ledgerPath, ledger);
+      return {
+        plan: planDiscovery([]),
+        ledger,
+        attempted: 0,
+        results,
+        sent: false,
+        baselined: true,
+        preview,
       };
-      const sent = await sendWithRetry(request, options.google, sleep, maxAttempts);
-      attempted += sent.attempts;
-      results.push({ provider: "google-indexing", url: operation.url, status: sent.status });
-      if ((sent.status >= 200 && sent.status < 300) || shouldRetryDiscoveryStatus(sent.status)) {
-        ledger = rememberReceipt(ledger, {
-          provider: "google-indexing",
-          url: operation.url,
-          type: operation.type,
+    }
+    let indexNowSent = 0;
+    let googleSent = 0;
+    for (const candidate of eligible) {
+      if (held) break;
+      const blocked = (provider: "indexnow" | "google-indexing") => ledger.receipts.some((receipt) => {
+        if (receipt.provider !== provider || receipt.url !== candidate.url || receipt.version !== candidate.version) return false;
+        return receiptBlocksSend(receipt);
+      });
+      if (indexNowSelected && options.indexNow && options.indexNowKey && indexNowSent < DISCOVERY_SEND_CAP && !blocked("indexnow")) {
+        const outcome = await sendOne(
+          "indexnow",
+          candidate.url,
+          candidate.version,
+          "indexnow",
+          {
+            service: "indexnow",
+            endpoint: INDEXNOW_ENDPOINT,
+            body: indexNowBody({ ...plan, indexNow: { host: "www.jldrecruit.co.uk", urlList: [candidate.url], versions: { [candidate.url]: candidate.version } } }, options.indexNowKey),
+            version: candidate.version,
+          },
+          options.indexNow
+        );
+        indexNowSent += 1;
+        if (outcome === "held" || outcome === "reserved" || outcome === "unpersisted") held = true;
+      }
+      if (!held && googleSelected && options.google && googleSent < DISCOVERY_SEND_CAP && !blocked("google-indexing")) {
+        const outcome = await sendOne(
+          "google-indexing",
+          candidate.url,
+          candidate.version,
+          "URL_UPDATED",
+          {
+            service: "google-indexing",
+            endpoint: INDEXING_ENDPOINT,
+            body: indexingApiBody({ url: candidate.url, type: "URL_UPDATED", version: candidate.version }),
+            version: candidate.version,
+          },
+          options.google
+        );
+        googleSent += 1;
+        if (outcome === "held" || outcome === "reserved" || outcome === "unpersisted") held = true;
+      }
+    }
+    if (options.ledgerPath && canSend) await writeLedger(options.ledgerPath, ledger);
+    return {
+      plan: planDiscovery([]),
+      ledger,
+      attempted,
+      results,
+      sent: results.length > 0 && results.every((result) => result.status >= 200 && result.status < 300 && result.status !== 202),
+      baselined: true,
+      held,
+      preview,
+      ownershipPending: ledger.receipts.filter((receipt) => receipt.outcome === "ownership-pending").map((receipt) => receipt.url),
+      unsent,
+      reservedUnsent,
+      receiptPending: failedAfterSend,
+    };
+  }
+
+  let indexNowSent = 0;
+  for (const url of pendingUrls) {
+    if (held || indexNowSent >= DISCOVERY_SEND_CAP) break;
+    indexNowSent += 1;
+    const version = plan.indexNow.versions[url];
+    const outcome = await sendOne(
+      "indexnow",
+      url,
+      version,
+      "indexnow",
+      {
+        service: "indexnow",
+        endpoint: INDEXNOW_ENDPOINT,
+        body: indexNowBody({ ...plan, indexNow: { ...plan.indexNow, urlList: [url] } }, options.indexNowKey ?? ""),
+        version,
+      },
+      options.indexNow!
+    );
+    if (outcome === "held" || outcome === "reserved" || outcome === "unpersisted") {
+      held = true;
+      if (outcome === "held") unsent ??= { provider: "indexnow", url };
+      if (outcome === "reserved") reservedUnsent ??= { provider: "indexnow", url };
+    }
+  }
+
+  let googleSent = 0;
+  if (!held && options.google) {
+    for (const operation of googlePending) {
+      if (googleSent >= DISCOVERY_SEND_CAP) break;
+      googleSent += 1;
+      const outcome = await sendOne(
+        "google-indexing",
+        operation.url,
+        operation.version,
+        operation.type,
+        {
+          service: "google-indexing",
+          endpoint: INDEXING_ENDPOINT,
+          body: indexingApiBody(operation),
           version: operation.version,
-          status: sent.status,
-          outcome: sent.status >= 200 && sent.status < 300 ? "accepted" : "retry",
-          nextAttemptAt: shouldRetryDiscoveryStatus(sent.status) ? new Date(Date.parse(receivedAt) + 2000).toISOString() : undefined,
-          receivedAt,
-        });
+        },
+        options.google
+      );
+      if (outcome === "held" || outcome === "reserved" || outcome === "unpersisted") {
+        held = true;
+        if (outcome === "held") unsent ??= { provider: "google-indexing", url: operation.url };
+        if (outcome === "reserved") reservedUnsent ??= { provider: "google-indexing", url: operation.url };
+        break;
       }
     }
   }
+
+  ledger = { ...ledger, ...(cursor ? { cursor } : {}) };
+  const receiptPending = failedAfterSend;
+  if (held) {
+    return {
+      plan,
+      ledger,
+      attempted,
+      results,
+      sent: false,
+      baselined: ledger.baselined,
+      held: true,
+      receiptPending,
+      unsent,
+      reservedUnsent,
+      ownershipPending: ledger.receipts.filter((receipt) => receipt.outcome === "ownership-pending").map((receipt) => receipt.url),
+    };
+  }
+
+  const providerRequired = (provider: "indexNow" | "google") => options.providers?.[provider] ?? (
+    provider === "indexNow" ? Boolean(indexNowEnabled() && options.indexNow) : Boolean(googleIndexingEnabled() && options.google)
+  );
 
   ledger = {
     ...ledger,
     baselined: true,
     vacancies: plannedRecords.next.flatMap((snapshot) => {
       const record = pending.find((item) => item.path === snapshot.path);
-      if (!record) return [snapshot];
+      const earlier = started.vacancies.find((item) => item.slug === snapshot.slug);
+      if (!record) return [{ ...snapshot, ...(earlier?.owed?.length ? { owed: earlier.owed } : {}) }];
+      const observed = live[record.path];
+      if ((options.fetchLive && !observed) || (observed && !responseCanBeNotified(record, observed))) {
+        return earlier ? [earlier] : [];
+      }
       const accepted = (provider: "indexnow" | "google-indexing") =>
         ledger.receipts.some((receipt) => receipt.provider === provider && receipt.version === record.version && receipt.outcome === "accepted");
-      const indexNowReady = !indexNowEnabled() || !options.indexNow || accepted("indexnow");
-      const googleReady = !googleIndexingEnabled() || !options.google || accepted("google-indexing");
-      if (indexNowReady && googleReady) return [snapshot];
-      const earlier = started.vacancies.find((item) => item.slug === snapshot.slug);
-      return earlier ? [earlier] : [];
+      const indexNowApplies = providerRequired("indexNow");
+      const googleApplies = providerRequired("google");
+      const indexNowReady = !indexNowApplies || accepted("indexnow");
+      const googleReady = !googleApplies || accepted("google-indexing");
+      if (!(indexNowReady && googleReady)) return earlier ? [earlier] : [];
+      const owed = (["indexnow", "google-indexing"] as const).flatMap((provider) => {
+        const applies = provider === "indexnow" ? indexNowApplies : googleApplies;
+        if (applies || accepted(provider)) return [];
+        return [{ provider, version: record.version, action: record.action }];
+      });
+      return [{ ...snapshot, ...(owed.length > 0 ? { owed } : {}) }];
     }),
     pages: pagePlan.next.flatMap((page) => {
       const record = pagePlan.records.find((item) => item.path === page.path);
       if (!record) return [page];
       const accepted = ledger.receipts.some((receipt) => receipt.provider === "indexnow" && receipt.version === record.version && receipt.outcome === "accepted");
-      if (accepted || !indexNowEnabled() || !options.indexNow) return [page];
+      const indexNowApplies = providerRequired("indexNow");
+      const confirmedRemoval = page.pendingRemoval && deletionIsConfirmed(live[page.path]);
+      if (page.pendingRemoval) return confirmedRemoval && (!indexNowApplies || accepted) ? [] : [page];
+      if (accepted || !indexNowApplies) return accepted ? [page] : (started.pages.find((item) => item.path === page.path) ?? []);
       const earlier = started.pages.find((item) => item.path === page.path);
       return earlier ? [earlier] : [];
     }),
@@ -690,6 +1125,7 @@ export async function runDiscoveryCycle(options: {
     results,
     sent: results.length > 0 && results.every((result) => result.status >= 200 && result.status < 300 && result.status !== 202),
     baselined: ledger.baselined,
+    ownershipPending: ledger.receipts.filter((receipt) => receipt.outcome === "ownership-pending").map((receipt) => receipt.url),
   };
 }
 

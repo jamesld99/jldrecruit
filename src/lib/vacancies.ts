@@ -431,7 +431,7 @@ export const vacancies: Vacancy[] = [
       "Relevant lift servicing experience is essential.",
       "Relevant lift fault-finding experience is essential.",
     ],
-    seoTitle: "Lift Service and Call Out Engineer, North Wales and North West",
+    seoTitle: "Lift Service Engineer, North Wales and North West",
     metaDescription:
       "Lift servicing and breakdown response role across North Wales and North West England, advertised by JLD Recruit Ltd.",
     approvalNotes: [
@@ -439,14 +439,18 @@ export const vacancies: Vacancy[] = [
       "Internal vacancy count 1. Do not display the count as a benefit.",
     ],
   }),
-  openVacancy({
+  {
     id: "jld-0019",
     displayOrder: 1,
+    publishedOn: "2026-11-12",
     slug: "lift-service-manager-midlands",
     title: "Lift Service Manager",
     sector: "Lifts",
     location: "Midlands and M6 corridor",
     salary: "From £50,000",
+    payFrequency: "year",
+    employmentType: "Permanent",
+    workPattern: "Full time",
     summary:
       "Lift Service Manager overseeing lift service operations across the Midlands and M6 corridor.",
     overview: [
@@ -459,14 +463,21 @@ export const vacancies: Vacancy[] = [
       "Maintain service quality and communication with customers.",
     ],
     requirements: ["Experience managing or supervising lift service operations is essential."],
+    desirable: [],
+    benefits: [],
+    applicationMethod: "email",
+    status: "closed",
+    employerConfidential: true,
     seoTitle: "Lift Service Manager, Midlands and M6 corridor",
     metaDescription:
-      "Lift service management role across the Midlands and M6 corridor, advertised by JLD Recruit Ltd.",
+      "This Midlands lift service manager vacancy is closed and is not accepting applications.",
+    publicationApproved: false,
     approvalNotes: [
       "Draft advert 3. Working hours and benefits were not confirmed and are omitted.",
       "Internal vacancy count 1. Do not display the count as a benefit.",
+      "James confirmed on 3 December 2026 that recruitment is no longer active. The URL stays. Status is closed. No placement was confirmed, so it is not filled. The advertised salary is unchanged.",
     ],
-  }),
+  },
   openVacancy({
     id: "jld-0003",
     displayOrder: 8,
@@ -491,7 +502,7 @@ export const vacancies: Vacancy[] = [
       "NVQ Level 3 in Lift Engineering is essential.",
       "Previous lift installation experience is essential.",
     ],
-    seoTitle: "Lift Installation Engineer, Liverpool, Manchester and Stoke",
+    seoTitle: "Lift Installation, Liverpool, Manchester and Stoke",
     metaDescription:
       "Lift installation role across Liverpool, Manchester and Stoke-on-Trent, advertised by JLD Recruit Ltd. Salary up to £50,000.",
     approvalNotes: [
@@ -658,6 +669,7 @@ export const vacancies: Vacancy[] = [
     title: "Industrial Door / Roller Shutter Fitter",
     sector: "Industrial Doors",
     location: "Stockton-on-Tees",
+    region: "County Durham",
     salary: "£20 per hour",
     payFrequency: "hour",
     workingHours: "Monday to Friday, 8am to 5pm; no routine weekend work or call-outs",
@@ -758,6 +770,7 @@ export const vacancies: Vacancy[] = [
     title: "Gate Installer / Groundworker",
     sector: "Gates & Automation",
     location: "Great Brickhill",
+    region: "Buckinghamshire",
     salary: "From £30,000",
     workingHours: "Monday to Friday, 7:30am to 5pm; occasional weekends",
     summary:
@@ -794,6 +807,7 @@ export const vacancies: Vacancy[] = [
     title: "Automated Gate Installation Engineer",
     sector: "Gates & Automation",
     location: "Milton Keynes area",
+    region: "Buckinghamshire",
     salary: "From £40,000",
     workingHours: "Monday to Friday, 7:30am to 5pm; occasional weekends",
     summary: "Automated Gate Installation Engineer installing automated gates and access equipment in the Milton Keynes area.",
@@ -827,6 +841,7 @@ export const vacancies: Vacancy[] = [
     title: "Senior Industrial Door Engineer",
     sector: "Industrial Doors",
     location: "Milton Keynes",
+    region: "Buckinghamshire",
     salary: "£40,000 to £50,000",
     workingHours: "Monday to Friday, 8am to 5pm",
     summary: "Senior Industrial Door Engineer carrying out senior-level industrial door work in Milton Keynes.",
@@ -886,6 +901,7 @@ export const vacancies: Vacancy[] = [
     title: "Automated Gate Service / Breakdown Engineer",
     sector: "Gates & Automation",
     location: "Royston",
+    region: "Hertfordshire",
     salary: "£38,000 to £42,000",
     workingHours: "Monday to Friday, 40 hours per week; no weekends or call-outs",
     summary:
@@ -1166,7 +1182,7 @@ export const vacancies: Vacancy[] = [
     employerConfidential: true,
     seoTitle: "Fire and Security Engineer, Barnstaple",
     metaDescription:
-      "Fire & Security Engineer vacancy in Barnstaple. Installation and commissioning of fire detection, CCTV, access control and intruder alarms. Salary £34,000 – £42,000.",
+      "Fire & Security Engineer vacancy in Barnstaple. Installation of fire detection, CCTV, access control and intruder alarms. Salary £34,000 – £42,000.",
     publicationApproved: true,
     approvalNotes: [
       "Existing URL /jobs/fire-security-engineer-barnstaple kept open. No second Barnstaple fire and security record was added.",

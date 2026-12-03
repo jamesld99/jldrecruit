@@ -34,6 +34,10 @@ export const siteConfig = {
     "https://find-and-update.company-information.service.gov.uk/company/17049874",
 };
 
+/** Homepage search snippet only. Organisation schema keeps siteConfig.description. */
+export const homepageMetaDescription =
+  "Permanent specialist recruitment across England, Scotland, Wales and Northern Ireland for lift, fire & security, gate & door, refrigeration, automotive and HGV.";
+
 export const navLinks = [
   { href: "/", label: "Home" },
   { href: "/employers", label: "Employers" },

@@ -1,12 +1,51 @@
 name: Search notifications
 
-# This schedule is not active until this file is pushed and the protected
-# discovery-state branch already exists. Both senders stay off unless their
-# repository variables are exactly "on" and the matching secret is present.
+# Disabled unless DISCOVERY_EXECUTION is exactly "on".
+# State stays on the discovery-state branch of this repository. This file does
+# not create that branch, a repository, a token, or a paid resource.
+# Both providers stay off unless their own variables are exactly "on".
+# Secrets are passed only as environment values. They are not used in if.
 on:
   schedule:
     - cron: "17 2,8,14,20 * * *"
   workflow_dispatch:
+    inputs:
+      initial_submission:
+        description: "off, preview, or authorised. Scheduled runs stay off. Authorised sends the existing vacancy backlog once and does not index by itself."
+        type: choice
+        default: "off"
+        options:
+          - "off"
+          - "preview"
+          - "authorised"
+      operation:
+        description: "reconcile, establish, inspect, or recover. Scheduled runs reconcile. Establish, inspect and recover make no provider call."
+        type: choice
+        default: "reconcile"
+        options:
+          - "reconcile"
+          - "establish"
+          - "inspect"
+          - "recover"
+      receipt_action:
+        description: "accept or retry. Used only when operation is recover. Accept records one investigated receipt. Retry authorises one later send."
+        type: choice
+        default: "accept"
+        options:
+          - "accept"
+          - "retry"
+      receipt_provider:
+        description: "indexnow or google-indexing. Used only when operation is recover."
+        type: string
+        default: ""
+      receipt_url:
+        description: "The canonical URL of the one receipt to recover."
+        type: string
+        default: ""
+      receipt_version:
+        description: "The version stored on that receipt."
+        type: string
+        default: ""
 
 concurrency:
   group: discovery-reconcile
@@ -14,33 +53,62 @@ concurrency:
 
 jobs:
   notify:
-    # Off unless a repository variable is exactly "on". A skipped job does not
-    # fetch state, call a provider, or start a runner.
     if: vars.DISCOVERY_EXECUTION == 'on'
     permissions:
-      contents: read
+      contents: write
     runs-on: ubuntu-latest
     timeout-minutes: 3
     steps:
+      - name: Record the job deadline
+        run: echo "DISCOVERY_DEADLINE_MS=$(( $(date +%s) * 1000 + 150000 ))" >> "$GITHUB_ENV"
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 24
           cache: npm
       - run: npm ci
-      - name: Require the established state branch
+      - name: Fetch the notification state
+        id: state
         run: |
-          git fetch origin discovery-state
-          git rev-parse --verify origin/discovery-state
-          git update-ref refs/heads/discovery-state origin/discovery-state
-      - name: Reconcile against the fetched state
-        run: |
-          node --experimental-strip-types --import ./scripts/alias-register.mjs ./scripts/discovery-run.mts
-          git push --force-with-lease=refs/heads/discovery-state:refs/remotes/origin/discovery-state origin refs/heads/discovery-state:refs/heads/discovery-state
+          set +e
+          git ls-remote --exit-code --heads origin refs/heads/discovery-state >/dev/null
+          status=$?
+          set -e
+          if [ "$status" -eq 0 ]; then
+            git fetch --no-tags origin refs/heads/discovery-state:refs/heads/discovery-state
+            echo "present=true" >> "$GITHUB_OUTPUT"
+          elif [ "$status" -eq 2 ]; then
+            echo "present=false" >> "$GITHUB_OUTPUT"
+            echo "The discovery-state branch is not established. Nothing was sent."
+          else
+            exit "$status"
+          fi
+      - name: Leave an existing ledger unchanged
+        if: github.event_name == 'workflow_dispatch' && inputs.operation == 'establish' && steps.state.outputs.present == 'true'
+        run: echo "Discovery state already exists. Nothing was sent."
+      - name: Establish the notification ledger
+        if: github.event_name == 'workflow_dispatch' && inputs.operation == 'establish' && steps.state.outputs.present != 'true'
+        run: node --experimental-strip-types --import ./scripts/alias-register.mjs ./scripts/discovery-run.mts
         env:
           DISCOVERY_STATE_REPO: ${{ github.workspace }}
+          DISCOVERY_STATE_REMOTE: origin
+          DISCOVERY_EXPECTED_RELEASE: ${{ github.sha }}
+          DISCOVERY_OPERATION: establish
+      - name: Reconcile against the fetched state
+        if: steps.state.outputs.present == 'true' && (github.event_name != 'workflow_dispatch' || inputs.operation != 'establish')
+        run: node --experimental-strip-types --import ./scripts/alias-register.mjs ./scripts/discovery-run.mts
+        env:
+          DISCOVERY_STATE_REPO: ${{ github.workspace }}
+          DISCOVERY_STATE_REMOTE: origin
+          DISCOVERY_EXPECTED_RELEASE: ${{ github.sha }}
           DISCOVERY_INDEXNOW: ${{ vars.DISCOVERY_INDEXNOW }}
           DISCOVERY_GOOGLE: ${{ vars.DISCOVERY_GOOGLE }}
           INDEXNOW_KEY: ${{ secrets.INDEXNOW_KEY }}
           GOOGLE_INDEXING_ACCESS_TOKEN: ${{ secrets.GOOGLE_INDEXING_ACCESS_TOKEN }}
           GOOGLE_INDEXING_SERVICE_ACCOUNT: ${{ secrets.GOOGLE_INDEXING_SERVICE_ACCOUNT }}
+          DISCOVERY_INITIAL_SUBMISSION: ${{ github.event_name == 'workflow_dispatch' && inputs.initial_submission || 'off' }}
+          DISCOVERY_OPERATION: ${{ github.event_name == 'workflow_dispatch' && inputs.operation || 'reconcile' }}
+          DISCOVERY_RECOVER_ACTION: ${{ github.event_name == 'workflow_dispatch' && inputs.receipt_action || '' }}
+          DISCOVERY_RECOVER_PROVIDER: ${{ github.event_name == 'workflow_dispatch' && inputs.receipt_provider || '' }}
+          DISCOVERY_RECOVER_URL: ${{ github.event_name == 'workflow_dispatch' && inputs.receipt_url || '' }}
+          DISCOVERY_RECOVER_VERSION: ${{ github.event_name == 'workflow_dispatch' && inputs.receipt_version || '' }}

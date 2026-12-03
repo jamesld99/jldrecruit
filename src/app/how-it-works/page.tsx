@@ -10,7 +10,7 @@ import { getBreadcrumbSchema, getWebPageSchema } from "@/lib/schema";
 export const metadata = createMetadata({
   title: "How It Works",
   description:
-    "Learn how JLD Recruit Ltd's recruitment process works — from understanding your vacancy to sourcing, shortlisting, interviewing and placement. Simple, proactive and effective.",
+    "How JLD Recruit Ltd handles permanent recruitment: agree the vacancy, search, shortlist and place lift, fire & security, automotive and technical staff UK-wide.",
   path: "/how-it-works",
   keywords: [
     "recruitment process",
