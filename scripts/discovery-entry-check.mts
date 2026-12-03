@@ -4,7 +4,7 @@ import { fileURLToPath } from "node:url";
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { acknowledgementFromJson, acknowledgeDiscoveryOwnership, discoveryHoldReport, discoveryRetryAt, runDiscoveryCycle, vacancyDiscoveryVersion } from "../src/lib/discovery.ts";
+import { acknowledgementFromJson, acknowledgeDiscoveryOwnership, discoveryCompletionReport, discoveryHoldReport, discoveryRetryAt, runDiscoveryCycle, vacancyDiscoveryVersion } from "../src/lib/discovery.ts";
 import { emptyLedger, readLedger } from "../src/lib/discovery-ledger.ts";
 import { DISCOVERY_VERCEL_CONFIG, compareAndSwapDiscoveryState, confirmRemoteLease, establishDiscoveryState, readDiscoveryState, renewDiscoveryLease } from "../src/lib/discovery-git.ts";
 import { discoveryPageRecords, hashDiscoveryParts, recruitmentDiscoveryParts, sharedDiscoveryChrome } from "../src/lib/discovery-pages.ts";
@@ -406,9 +406,130 @@ async function proveNotificationBatches() {
   }
 }
 
+async function proveBudgetReporting() {
+  const live = { status: 200, noindex: false, hasJobPosting: true, canonicalOk: true, robotsBlocked: false, releaseOk: true };
+  const role = (slug: string, salary = "£30,000") => ({
+    slug,
+    status: "open" as const,
+    publishedOn: "2026-11-26",
+    title: "Budget role",
+    location: "Test town",
+    salary,
+    summary: "Synthetic",
+    overview: ["One"],
+    responsibilities: ["Two"],
+    requirements: ["Three"],
+  });
+  const roles = [0, 1, 2].map((index) => role(`budget-role-${index}`));
+  const ledgerPath = join(await mkdtemp(join(tmpdir(), "jld-budget-")), "ledger.json");
+  await runDiscoveryCycle({
+    vacancies: roles,
+    today: "2026-12-03",
+    ledgerPath,
+    establish: true,
+    allowSend: true,
+    indexNowKey: "local-proof-key",
+    sleep: async () => {},
+  });
+  let calls = 0;
+  const stopped = await runDiscoveryCycle({
+    vacancies: roles,
+    today: "2026-12-03",
+    ledgerPath,
+    allowSend: true,
+    live: Object.fromEntries(roles.map((vacancy) => [`/jobs/${vacancy.slug}`, live])),
+    initialSubmission: "authorised",
+    budgetMs: 0,
+    google: async () => {
+      calls += 1;
+      return { status: 200 };
+    },
+    indexNowKey: "local-proof-key",
+    providers: { google: true, indexNow: false },
+    sleep: async () => {},
+  });
+  const partial = discoveryCompletionReport(stopped);
+  if (calls !== 0 || partial.completion !== "partial" || partial.reason !== "processing-budget" || partial.notAttempted.length !== 3 || partial.outstanding.length !== 3 || partial.accepted.length !== 0 || partial.unknown.length !== 0) {
+    throw new Error("An initial submission did not report a budget stop as incomplete.");
+  }
+  if (!partial.detail.startsWith("Partial completion due to the processing budget.") || !partial.detail.includes("The batch is incomplete.") || !partial.detail.includes("not attempted") || partial.detail.includes("Complete processing")) {
+    throw new Error("A budget stop was described as complete processing.");
+  }
+  const finished = await runDiscoveryCycle({
+    vacancies: roles,
+    today: "2026-12-03",
+    ledgerPath,
+    allowSend: true,
+    live: Object.fromEntries(roles.map((vacancy) => [`/jobs/${vacancy.slug}`, live])),
+    initialSubmission: "authorised",
+    google: async () => {
+      calls += 1;
+      return { status: 200 };
+    },
+    indexNowKey: "local-proof-key",
+    providers: { google: true, indexNow: false },
+    sleep: async () => {},
+  });
+  const complete = discoveryCompletionReport(finished);
+  if (calls !== 3 || finished.results.length !== 3 || complete.completion !== "complete" || complete.outstanding.length !== 0 || !complete.detail.startsWith("Complete processing.")) {
+    throw new Error("The outstanding initial notifications were not completed on the next run.");
+  }
+  const repeat = await runDiscoveryCycle({
+    vacancies: roles,
+    today: "2026-12-03",
+    ledgerPath,
+    allowSend: true,
+    live: Object.fromEntries(roles.map((vacancy) => [`/jobs/${vacancy.slug}`, live])),
+    initialSubmission: "authorised",
+    google: async () => {
+      throw new Error("An accepted budget notification was sent again.");
+    },
+    indexNowKey: "local-proof-key",
+    providers: { google: true, indexNow: false },
+    sleep: async () => {},
+  });
+  if (repeat.results.length !== 0) throw new Error("A completed budget batch was sent again.");
+
+  const scheduledPath = join(await mkdtemp(join(tmpdir(), "jld-budget-scheduled-")), "ledger.json");
+  const sample = { slug: "synthetic-budget-role", status: "open" as const, publishedOn: "2026-11-26", title: "Synthetic role", location: "Test town", salary: "£30,000", summary: "Synthetic" };
+  await runDiscoveryCycle({ vacancies: [sample], today: "2026-11-26", ledgerPath: scheduledPath, establish: true, allowSend: true, indexNowKey: "local-proof-key", sleep: async () => {} });
+  let scheduledCalls = 0;
+  const scheduled = await runDiscoveryCycle({
+    vacancies: [{ ...sample, salary: "£32,000" }],
+    today: "2026-11-27",
+    ledgerPath: scheduledPath,
+    allowSend: true,
+    budgetMs: 0,
+    live: { "/jobs/synthetic-budget-role": live },
+    providers: { indexNow: true, google: true },
+    indexNow: async () => {
+      scheduledCalls += 1;
+      return { status: 200 };
+    },
+    google: async () => {
+      scheduledCalls += 1;
+      return { status: 200 };
+    },
+    indexNowKey: "local-proof-key",
+    sleep: async () => {},
+  });
+  const scheduledReport = discoveryCompletionReport(scheduled);
+  if (scheduledCalls !== 0 || scheduledReport.completion !== "partial" || scheduledReport.notAttempted.length !== 2 || !scheduledReport.notAttempted.some((item) => item.startsWith("indexnow ")) || !scheduledReport.notAttempted.some((item) => item.startsWith("google-indexing "))) {
+    throw new Error("A scheduled run did not report both providers as not attempted.");
+  }
+  const mixed = discoveryCompletionReport({
+    results: [{ provider: "google-indexing", url: "https://www.jldrecruit.co.uk/jobs/budget-role-0", status: 0 }, { provider: "google-indexing", url: "https://www.jldrecruit.co.uk/jobs/budget-role-2", status: 200 }],
+    budgetDeferred: [{ provider: "google-indexing", url: "https://www.jldrecruit.co.uk/jobs/budget-role-1" }],
+  });
+  if (mixed.accepted.length !== 1 || mixed.unknown.length !== 1 || mixed.notAttempted.length !== 1 || mixed.outstanding.length !== 1 || mixed.unknown[0] === mixed.notAttempted[0] || !mixed.detail.includes("require investigation") || !mixed.detail.includes("The batch is incomplete.")) {
+    throw new Error("An unknown response was not kept separate from a notification that was not attempted.");
+  }
+}
+
 export async function proveDiscoveryEntry() {
   await proveLeaseRenewal();
   await proveNotificationBatches();
+  await proveBudgetReporting();
   const workflow = await readFile(join(root, ".github/workflows/search-notifications.yml"), "utf8");
   const workflowRequirements = [
     "google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093",
